@@ -1,0 +1,9 @@
+id,name,email,department,role
+USR-1001,Charlie Admin,admin@bookmg.com,IT,ADMIN
+USR-1002,Bob Director,bob@bookmg.com,ENGINEERING,MANAGER
+USR-1003,Sarah Lead,sarah@bookmg.com,HR,MANAGER
+USR-1004,Alice Developer,alice@bookmg.com,ENGINEERING,EMPLOYEE
+USR-1005,Dave Sales,dave@bookmg.com,SALES,EMPLOYEE
+USR-1006,Elena Quality,elena@bookmg.com,QA,EMPLOYEE
+USR-1007,Marcus Security,marcus@bookmg.com,SECURITY,MANAGER
+USR-1008,Fiona Finance,fiona@bookmg.com,FINANCE,EMPLOYEE

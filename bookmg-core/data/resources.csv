@@ -1,0 +1,9 @@
+id,name,type,capacity,location,restricted,detail1,detail2
+RES-1001,Turing Room,MEETING_ROOM,12,Campus B - Floor 2,false,201,true
+RES-1002,Lovelace Conference Room,CONFERENCE_ROOM,20,Campus B - Floor 3,false,305,true
+RES-1003,Executive Boardroom,EXECUTIVE_BOARDROOM,30,Headquarters - Floor 5,true,501,true
+RES-1004,Quantum AI Compute Lab,TRAINING_LAB,15,Tech Tower - Floor 4,true,402,false
+RES-1005,4K Laser Projector,AV_EQUIPMENT,1,IT Asset Depot,false,SN-4K-9921,true
+RES-1006,Hopper Huddle Space,MEETING_ROOM,6,Campus A - Floor 1,false,102,true
+RES-1007,Shannon Innovation Hub,CONFERENCE_ROOM,25,Tech Tower - Floor 2,false,204,true
+RES-1008,C-Suite Briefing Center,EXECUTIVE_BOARDROOM,18,Headquarters - Floor 6,true,601,true

@@ -172,7 +172,7 @@ docker compose up --build -d
   - Merged into `main` via PR simulation (`git merge --no-ff`) with merge commit `7432387`, preserving full branch history.
   - **Unit Testing**: 8 tests in `Day5HierarchyAndStrategyTest`.
 
-### Day 6 (Today): Custom Exception Package, 2 Business Rules & Resilient Console Menu
+### Day 6: Custom Exception Package, 2 Business Rules & Resilient Console Menu
 - [x] **Custom Exception Hierarchy (`com.bookmg.core.exception`)**:
   - Checked Exception: `BookingConflictException` (holds conflicting reservation ID, resource ID, and requested slot).
   - Unchecked Exceptions: `InvalidBookingException` (holds error code and policy rule reason), `ResourceNotFoundException`, and `UnauthorizedBookingException`.
@@ -182,23 +182,59 @@ docker compose up --build -d
   - **Business Rule 2 (Operational Bounds, Duration & Role Caps)**:
     Enforces business operating hours (08:00–20:00), non-past dates, 90-day advance ceiling, minimum 15-minute slot duration, and role-based maximum reservation hours. Violations reject with unchecked `InvalidBookingException`.
 - [x] **Interactive Console Menu with Full Error Recovery (`ConsoleMenu`)**:
-  - Robust menu loop (Options 1–7, 0 to exit).
-  - Multi-tier `try-catch` blocks catching `BookingConflictException`, `InvalidBookingException`, `ResourceNotFoundException`, `UnauthorizedBookingException`, and `DateTimeParseException`.
-  - Safe scanner buffer clearing preventing infinite loops.
-  - **The menu recovers after any error**: Displays formatted error banners and returns gracefully to the main menu prompt without crashing or dropping state.
-  - Option 7 automated demonstration exercises all 5 failure modes and proves immediate menu recovery.
-- [x] **Execution Script**: Dedicated `run_core_menu.bat` and `mvn exec:java -pl bookmg-core` for 1-click launch.
-- [x] **Unit Testing**: 12 tests in `Day6ExceptionsAndBusinessRulesTest` (30 total core tests passing).
+  - Multi-tier `try-catch` blocks catching custom checked and unchecked exceptions.
+  - Formatted error banners returning gracefully to the main menu prompt without crashing or dropping state.
+  - Option 7 automated demonstration exercising all 5 failure modes and proving immediate recovery.
+- [x] **Unit Testing**: 12 tests in `Day6ExceptionsAndBusinessRulesTest`.
+
+### Day 7: Collections (List, Set, Queue) & FR1–FR3 in Console Application
+- [x] **Collections Integration (List, Set, Queue)**:
+  - **`List<Resource>` & `List<User>`**: Dynamic sequential catalogs in `ResourceService` and `UserService`.
+  - **`Set<String> registeredEmails`**: In `UserService`, enforcing global email uniqueness across all users; duplicate attempts throw `IllegalArgumentException`.
+  - **`Set<String> locations` & `Set<ResourceType> types`**: In `ResourceService`, returning duplicate-free collections.
+  - **`Queue<Booking> waitlistQueue`**: In `BookingService`, managing waitlisted reservations via FIFO `ArrayDeque<Booking>`. Automatically promotes waitlisted bookings when overlapping active reservations are cancelled.
+- [x] **Implementation of FR1–FR3 in Console Application**:
+  - **FR1 (User Authentication & RBAC)**: Active user session switching, profile inspection (role, max hours, approver status), and user registration with unique email validation.
+  - **FR2 (Resource Catalog & Asset Management)**: Administrative asset creation (`addResource`) and decommissioning (`deleteResource`) enforcing `ROLE_ADMIN` access control; non-admin attempts throw `UnauthorizedBookingException`.
+  - **FR3 (Dynamic Resource Search & Multi-Criteria Filtering)**: Dynamic search engine filtering by `ResourceType`, minimum capacity, location keyword, and restriction status.
+- [x] **Unit Testing**: 10 tests in `Day7CollectionsAndFr1To3Test`.
+
+### Day 8: Map Lookups, Sorted Reports (TreeMap + Map.merge), 2 Comparators & FR4–FR6
+- [x] **Map-Based Lookups & Groupings**:
+  - `Map<String, List<Booking>>` indexing reservations by Resource ID and User ID for fast slot retrieval.
+- [x] **Sorted Department Report via `TreeMap` & `Map.merge()`**:
+  - `getDepartmentBookingSummary()` computing aggregated department statistics (total bookings, confirmed, pending, cancelled, hours).
+  - Guarantees natural alphabetical ordering of department keys via `TreeMap<String, DepartmentBookingStats>`.
+- [x] **2 Domain Comparators (`com.bookmg.core.util`)**:
+  - **Comparator 1 (`ResourceComparators.BY_CAPACITY_DESC_THEN_NAME`)**: Orders physical assets by capacity descending (largest facilities first), with secondary alphabetical name tie-breaking.
+  - **Comparator 2 (`BookingComparators.BY_DURATION_DESC_THEN_DATE`)**: Orders reservations by duration in minutes descending, with secondary chronological date/time tie-breaking.
+- [x] **Implementation of FR4–FR6 in Console Application**:
+  - **FR4 (Atomic Reservation & Conflict Detection)**: Single-slot booking with continuous interval overlap detection.
+  - **FR5 (Recurring Meetings Engine & Series Management)**: Strategy-driven series creation (`DailyRecurrenceStrategy`, `WeeklyRecurrenceStrategy`) bounded by 90-day ceiling with atomic batch conflict validation; bulk series cancellation via `recurrenceGroupId`.
+  - **FR6 (Multi-Tier Approval Policy Engine for Restricted Assets)**: Review, approval, and rejection of restricted bookings with audit reasons and role-based authority checks.
+- [x] **Unit Testing**: 6 tests in `Day8MapsAndComparatorsTest`.
+
+### Day 9: Generic CrudRepository<T, ID> & CSV Seed Data Loading (Try-With-Resources)
+- [x] **Generic Repository Abstraction (`CrudRepository<T, ID>`)**:
+  - Declares standard data contracts: `save`, `findById`, `findAll`, `existsById`, `deleteById`, `count`, `clear`.
+  - Implemented by `InMemoryRepository<T extends BaseEntity> implements CrudRepository<T, String>` using `ConcurrentHashMap`.
+  - Reused polymorphically for all three core entities: `User`, `Resource`, and `Booking`.
+- [x] **CSV Seed Data Loading (`data/users.csv`, `data/resources.csv`)**:
+  - Sample records across all roles (`ADMIN`, `MANAGER`, `EMPLOYEE`) and resource categories (`MEETING_ROOM`, `CONFERENCE_ROOM`, `EXECUTIVE_BOARDROOM`, `TRAINING_LAB`, `AV_EQUIPMENT`).
+  - `CsvDataService` utilizing `Files.newBufferedReader(path, StandardCharsets.UTF_8)` within try-with-resources for deterministic stream closure.
+  - Contextual error handling via `CsvParseException` retaining 1-based line numbers and file paths.
+  - Option 14 in console menu to reload seed data from CSV on demand.
+- [x] **Unit Testing**: 6 tests in `Day9GenericsAndCsvRepositoryTest`.
 
 ---
 
-## 7. Running the Core Java Application (Days 4–6)
+## 7. Running the Core Java Application (Days 4–9)
 
 ```bash
-# Compile and run all 30 Core Java unit tests:
+# Compile and run all 52 Core Java unit tests:
 mvn clean test -pl bookmg-core
 
-# Launch the interactive error-recovering console menu:
+# Launch the interactive error-recovering console menu (Options 1–14):
 mvn exec:java -pl bookmg-core
 
 # Or run the Windows batch script:
