@@ -4,25 +4,22 @@ import com.bookmg.core.exception.BookingConflictException;
 import com.bookmg.core.exception.InvalidBookingException;
 import com.bookmg.core.exception.ResourceNotFoundException;
 import com.bookmg.core.exception.UnauthorizedBookingException;
-import com.bookmg.core.model.Booking;
-import com.bookmg.core.model.BookingStatus;
-import com.bookmg.core.model.Resource;
-import com.bookmg.core.model.User;
+import com.bookmg.core.model.*;
 import com.bookmg.core.repository.InMemoryRepository;
 import com.bookmg.core.strategy.ApprovalPolicyEngine;
 import com.bookmg.core.strategy.ApprovalStrategy;
+import com.bookmg.core.strategy.RecurrenceStrategy;
 
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
  * Core business service responsible for reservation management, conflict checking,
- * and policy rule enforcement.
+ * recurring meetings engine (FR5), waitlist queue (Day 7), and sorted utilization analytics (Day 8).
  *
  * Enforces:
  *   - Business Rule 1: Double-Booking / Interval Conflict Prevention (checked {@link BookingConflictException})
@@ -38,6 +35,9 @@ public class BookingService {
     private final ResourceService resourceService;
     private final UserService userService;
 
+    // Day 7: Queue for waitlisted booking requests when rooms are fully booked
+    private final Queue<Booking> waitlistQueue = new ArrayDeque<>();
+
     public BookingService(InMemoryRepository<Booking> bookingRepository,
                           ResourceService resourceService,
                           UserService userService) {
@@ -51,7 +51,7 @@ public class BookingService {
     // =========================================================================
 
     /**
-     * Primary booking creation method taking entity instances.
+     * Primary booking creation method taking entity instances (FR4).
      *
      * @throws BookingConflictException checked exception when interval conflict is detected (Rule 1)
      * @throws InvalidBookingException  unchecked exception when booking rules are violated (Rule 2)
@@ -98,74 +98,248 @@ public class BookingService {
             throws BookingConflictException {
 
         User user = userService.getUserById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User ID '" + userId + "' does not exist."));
+                .orElseThrow(() -> new IllegalArgumentException("User not found with ID: " + userId));
+
         Resource resource = resourceService.getResourceById(resourceId);
 
         return createBooking(user, resource, date, startTime, endTime, purpose);
     }
 
     // =========================================================================
-    // Business Rule Enforcement Logic
+    // FR5: Recurring Bookings Engine & Series Management
     // =========================================================================
 
     /**
-     * Enforces Business Rule 1: No double bookings.
-     * Mathematical interval overlap: S1 < E2 AND E1 > S2.
+     * Schedules a recurring meeting series using RecurrenceStrategy (FR5).
+     * Performs atomic batch validation: if any date encounters a conflict, the entire batch
+     * is rolled back and a BookingConflictException is raised.
      */
-    private void enforceBusinessRule1(Resource resource, LocalDate date,
-                                     LocalTime startTime, LocalTime endTime)
+    public List<Booking> createRecurringBooking(User user, Resource resource, LocalDate startDate,
+                                                LocalDate untilDate, LocalTime startTime, LocalTime endTime,
+                                                String purpose, RecurrenceStrategy recurrenceStrategy)
             throws BookingConflictException {
 
-        List<Booking> existingBookings = getBookingsForResource(resource.getId(), date);
+        if (recurrenceStrategy == null) {
+            throw new IllegalArgumentException("RecurrenceStrategy cannot be null");
+        }
+        if (untilDate.isAfter(LocalDate.now().plusDays(MAX_ADVANCE_DAYS))) {
+            throw new InvalidBookingException("ADVANCE_LIMIT_EXCEEDED",
+                    "Recurring meeting series cannot exceed " + MAX_ADVANCE_DAYS + " days into the future.");
+        }
+
+        List<LocalDate> dates = recurrenceStrategy.generateDates(startDate, untilDate);
+        if (dates.isEmpty()) {
+            throw new InvalidBookingException("NO_OCCURRENCES_GENERATED", "Recurrence schedule produced no valid dates.");
+        }
+
+        // Validate basic rules for the time slot
+        enforceBusinessRule2(user, resource, startDate, startTime, endTime, purpose);
+
+        // 1. Dry-run conflict check across ALL occurrences to maintain atomic consistency
+        for (LocalDate d : dates) {
+            enforceBusinessRule1(resource, d, startTime, endTime);
+        }
+
+        // 2. Persist the series with unified recurrenceGroupId
+        String recurrenceGroupId = "SERIES-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        ApprovalStrategy approvalStrategy = ApprovalPolicyEngine.resolveStrategy(resource);
+        List<Booking> series = new ArrayList<>();
+
+        for (LocalDate d : dates) {
+            Booking b = new Booking(Booking.generateNextId(), user, resource, d,
+                    startTime, endTime, BookingStatus.CONFIRMED,
+                    purpose + " [" + recurrenceStrategy.getRecurrenceName() + " Series]",
+                    LocalDateTime.now());
+            b.setRecurrenceGroupId(recurrenceGroupId);
+            b.setStatus(approvalStrategy.evaluateApproval(b, user, resource));
+            bookingRepository.save(b);
+            series.add(b);
+        }
+
+        return series;
+    }
+
+    /**
+     * Cancels an entire recurring series in bulk by recurrenceGroupId (FR5).
+     */
+    public int cancelBookingSeries(String recurrenceGroupId, User requester) {
+        if (recurrenceGroupId == null || recurrenceGroupId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Recurrence group ID cannot be blank");
+        }
+
+        List<Booking> series = bookingRepository.findAll().stream()
+                .filter(b -> recurrenceGroupId.equalsIgnoreCase(b.getRecurrenceGroupId()) && b.getStatus().isActive())
+                .toList();
+
+        if (series.isEmpty()) {
+            return 0;
+        }
+
+        // Authorization check: must own or have manager/admin role
+        Booking first = series.get(0);
+        if (!first.getUser().getId().equals(requester.getId()) && !requester.canApproveBookings()) {
+            throw new UnauthorizedBookingException(requester.getId(), "ROLE_MANAGER or Owner",
+                    "Cannot cancel recurring series owned by another user.");
+        }
+
+        for (Booking b : series) {
+            b.setStatus(BookingStatus.CANCELLED);
+            b.setActive(false);
+            bookingRepository.save(b);
+            promoteNextWaitlisted(b.getResource().getId(), b.getDate());
+        }
+
+        return series.size();
+    }
+
+    // =========================================================================
+    // Day 7: Waitlist Queue Implementation
+    // =========================================================================
+
+    /**
+     * Places a booking request on the FIFO waitlist when an overlap conflict occurs (Day 7).
+     */
+    public void addToWaitlist(Booking booking) {
+        if (booking == null) {
+            throw new IllegalArgumentException("Waitlisted booking cannot be null");
+        }
+        booking.setStatus(BookingStatus.PENDING_APPROVAL);
+        waitlistQueue.offer(booking);
+    }
+
+    public Queue<Booking> getWaitlistQueue() {
+        return new ArrayDeque<>(waitlistQueue);
+    }
+
+    public int getWaitlistSize() {
+        return waitlistQueue.size();
+    }
+
+    /**
+     * Attempts to promote the next eligible booking from the waitlist when a slot frees up.
+     */
+    public Optional<Booking> promoteNextWaitlisted(String resourceId, LocalDate date) {
+        Iterator<Booking> iterator = waitlistQueue.iterator();
+        while (iterator.hasNext()) {
+            Booking candidate = iterator.next();
+            if (candidate.getResource().getId().equalsIgnoreCase(resourceId) && candidate.getDate().equals(date)) {
+                // Check if candidate no longer conflicts
+                boolean hasConflict = bookingRepository.findAll().stream()
+                        .filter(b -> b.getStatus().isActive() && b.getResource().getId().equalsIgnoreCase(resourceId))
+                        .anyMatch(b -> b.overlaps(candidate.getDate(), candidate.getStartTime(), candidate.getEndTime()));
+
+                if (!hasConflict) {
+                    iterator.remove();
+                    candidate.setStatus(BookingStatus.CONFIRMED);
+                    candidate.setActive(true);
+                    bookingRepository.save(candidate);
+                    return Optional.of(candidate);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    // =========================================================================
+    // Day 8: Map-Based Lookups, Groupings & Sorted Reports
+    // =========================================================================
+
+    /**
+     * Map lookup: Index bookings by Resource ID for fast slot inspection (Day 8).
+     */
+    public Map<String, List<Booking>> getBookingsGroupedByResource() {
+        Map<String, List<Booking>> map = new HashMap<>();
+        for (Booking b : bookingRepository.findAll()) {
+            map.computeIfAbsent(b.getResource().getId(), k -> new ArrayList<>()).add(b);
+        }
+        return Collections.unmodifiableMap(map);
+    }
+
+    /**
+     * Map lookup: Index bookings by User ID (Day 8).
+     */
+    public Map<String, List<Booking>> getBookingsGroupedByUser() {
+        Map<String, List<Booking>> map = new HashMap<>();
+        for (Booking b : bookingRepository.findAll()) {
+            map.computeIfAbsent(b.getUser().getId(), k -> new ArrayList<>()).add(b);
+        }
+        return Collections.unmodifiableMap(map);
+    }
+
+    /**
+     * Generates a sorted department utilization report using TreeMap and Map.merge() (Day 8).
+     */
+    public Map<String, DepartmentBookingStats> getDepartmentBookingSummary() {
+        // TreeMap guarantees natural alphabetical sorting of department keys
+        Map<String, DepartmentBookingStats> summaryReport = new TreeMap<>();
+
+        for (Booking b : bookingRepository.findAll()) {
+            String dept = b.getUser() != null ? b.getUser().getDepartment() : "GENERAL";
+            if (dept == null || dept.trim().isEmpty()) dept = "GENERAL";
+            dept = dept.trim().toUpperCase();
+
+            double hours = Duration.between(b.getStartTime(), b.getEndTime()).toMinutes() / 60.0;
+            DepartmentBookingStats stats = summaryReport.computeIfAbsent(dept, DepartmentBookingStats::new);
+            stats.recordBooking(b, hours);
+        }
+
+        return summaryReport;
+    }
+
+    // =========================================================================
+    // Business Rule Enforcement Logic
+    // =========================================================================
+
+    public void enforceBusinessRule1(Resource resource, LocalDate date, LocalTime startTime, LocalTime endTime)
+            throws BookingConflictException {
+
+        List<Booking> existingBookings = bookingRepository.findAll().stream()
+                .filter(b -> b.getStatus().isActive())
+                .filter(b -> b.getResource().getId().equalsIgnoreCase(resource.getId()))
+                .filter(b -> b.getDate().equals(date))
+                .toList();
+
         for (Booking existing : existingBookings) {
-            if (existing.getStatus().isActive() && existing.overlaps(date, startTime, endTime)) {
-                throw new BookingConflictException(resource.getId(), date, startTime, endTime, existing.getId());
+            if (existing.overlaps(date, startTime, endTime)) {
+                throw new BookingConflictException(
+                        resource.getId(),
+                        date,
+                        startTime,
+                        endTime,
+                        existing.getId()
+                );
             }
         }
     }
 
-    /**
-     * Enforces Business Rule 2: Booking constraints (operating hours 08:00 - 20:00,
-     * time bounds, min duration 15 min, max role duration limits, and advance window).
-     */
-    private void enforceBusinessRule2(User user, Resource resource, LocalDate date,
+    public void enforceBusinessRule2(User user, Resource resource, LocalDate date,
                                      LocalTime startTime, LocalTime endTime, String purpose) {
-        if (date == null) {
-            throw new InvalidBookingException("NULL_DATE", "Booking date cannot be null.");
-        }
-        if (startTime == null || endTime == null) {
-            throw new InvalidBookingException("NULL_TIME", "Reservation start and end times cannot be null.");
-        }
+
         if (purpose == null || purpose.trim().isEmpty()) {
-            throw new InvalidBookingException("EMPTY_PURPOSE", "Reservation purpose must be provided.");
+            throw new InvalidBookingException("BLANK_PURPOSE", "Meeting purpose / agenda cannot be blank.");
         }
 
-        // 1. Date not in the past
         if (date.isBefore(LocalDate.now())) {
             throw new InvalidBookingException("PAST_DATE",
-                    "Cannot create booking in the past. Requested date: " + date);
+                    "Reservations cannot be made for past dates (attempted: " + date + ").");
         }
 
-        // 2. Advance booking ceiling (90 days)
         if (date.isAfter(LocalDate.now().plusDays(MAX_ADVANCE_DAYS))) {
             throw new InvalidBookingException("ADVANCE_LIMIT_EXCEEDED",
                     "Reservations cannot be booked more than " + MAX_ADVANCE_DAYS + " days in advance.");
         }
 
-        // 3. Start time before end time
         if (!startTime.isBefore(endTime)) {
             throw new InvalidBookingException("INVALID_TIME_SEQUENCE",
                     String.format("Start time (%s) must strictly precede end time (%s).", startTime, endTime));
         }
 
-        // 4. Operating hours constraint: 08:00 to 20:00
         if (startTime.isBefore(OPERATING_HOURS_START) || endTime.isAfter(OPERATING_HOURS_END)) {
             throw new InvalidBookingException("OUT_OF_OPERATING_HOURS",
                     String.format("Reservation window %s - %s falls outside enterprise operating hours (08:00 - 20:00).",
                             startTime, endTime));
         }
 
-        // 5. Minimum duration constraint (15 minutes)
         long durationMinutes = Duration.between(startTime, endTime).toMinutes();
         if (durationMinutes < MIN_DURATION_MINUTES) {
             throw new InvalidBookingException("MIN_DURATION_VIOLATION",
@@ -173,7 +347,6 @@ public class BookingService {
                             durationMinutes, MIN_DURATION_MINUTES));
         }
 
-        // 6. User role maximum duration cap
         long maxAllowedMinutes = user.getMaxBookingHours() * 60L;
         if (durationMinutes > maxAllowedMinutes) {
             throw new InvalidBookingException("ROLE_DURATION_LIMIT_EXCEEDED",
@@ -210,7 +383,6 @@ public class BookingService {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new IllegalArgumentException("Booking not found with ID: " + bookingId));
 
-        // Validation: user must be the owner, manager, or admin
         if (!booking.getUser().getId().equals(requester.getId()) && !requester.canApproveBookings()) {
             throw new UnauthorizedBookingException(requester.getId(), "ROLE_MANAGER or Owner",
                     "Cannot cancel booking owned by another user.");
@@ -219,6 +391,9 @@ public class BookingService {
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setActive(false);
         bookingRepository.save(booking);
+
+        // Attempt to promote waitlisted booking
+        promoteNextWaitlisted(booking.getResource().getId(), booking.getDate());
         return true;
     }
 }

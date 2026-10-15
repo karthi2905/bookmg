@@ -19,6 +19,7 @@ public class Booking extends BaseEntity implements Comparable<Booking> {
     protected LocalTime endTime;
     protected BookingStatus status;
     protected String purpose;
+    protected String recurrenceGroupId;
 
     /**
      * Default constructor for serialization / reflection.
@@ -146,6 +147,15 @@ public class Booking extends BaseEntity implements Comparable<Booking> {
             throw new IllegalArgumentException("Meeting purpose cannot be blank");
         }
         this.purpose = purpose.trim();
+        markUpdated();
+    }
+
+    public String getRecurrenceGroupId() {
+        return recurrenceGroupId;
+    }
+
+    public void setRecurrenceGroupId(String recurrenceGroupId) {
+        this.recurrenceGroupId = recurrenceGroupId;
         markUpdated();
     }
 
