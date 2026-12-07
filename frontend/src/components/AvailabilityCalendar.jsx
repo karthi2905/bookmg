@@ -192,38 +192,54 @@ export default function AvailabilityCalendar({ onQuickBook }) {
             type="button"
             onClick={() => setSelectedDate(new Date().toISOString().split('T')[0])}
             className="btn btn-outline btn-sm"
-            style={{ fontWeight: 600 }}
+            style={{ height: '38px', minHeight: '38px', padding: '0 14px', fontWeight: 600, borderRadius: 'var(--radius-input)' }}
           >
             Today
           </button>
 
-          <button
-            type="button"
-            onClick={() => changeDateBy(-1)}
-            className="btn-ghost btn-sm"
-            title="Previous Day"
-            style={{ padding: '6px' }}
-          >
-            <ChevronLeft size={16} />
-          </button>
+          <div className="toolbar-control-group" style={{ overflow: 'hidden' }}>
+            <button
+              type="button"
+              onClick={() => changeDateBy(-1)}
+              className="toolbar-step-btn"
+              title="Previous Day"
+              aria-label="Previous Day"
+              style={{ borderRight: '1px solid var(--border)' }}
+            >
+              <ChevronLeft size={15} />
+            </button>
 
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="input-field"
-            style={{ minHeight: '34px', height: '34px', width: '140px', padding: '4px 10px', fontSize: '13px', fontWeight: 600 }}
-          />
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              aria-label="Select date"
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-strong)',
+                fontFamily: 'var(--font-family)',
+                fontSize: '13px',
+                fontWeight: 600,
+                height: '100%',
+                padding: '0 10px',
+                outline: 'none',
+                cursor: 'pointer',
+                colorScheme: 'light',
+              }}
+            />
 
-          <button
-            type="button"
-            onClick={() => changeDateBy(1)}
-            className="btn-ghost btn-sm"
-            title="Next Day"
-            style={{ padding: '6px' }}
-          >
-            <ChevronRight size={16} />
-          </button>
+            <button
+              type="button"
+              onClick={() => changeDateBy(1)}
+              className="toolbar-step-btn"
+              title="Next Day"
+              aria-label="Next Day"
+              style={{ borderLeft: '1px solid var(--border)' }}
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
         </div>
 
         {/* Legend */}

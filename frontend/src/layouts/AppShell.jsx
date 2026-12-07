@@ -230,11 +230,49 @@ export default function AppShell({ activeTab = 'dashboard' }) {
         )}
 
         {activeTab === 'calendar' && (
-          <AvailabilityCalendar onQuickBook={handleQuickBook} />
+          user ? (
+            <AvailabilityCalendar onQuickBook={handleQuickBook} />
+          ) : (
+            <div className="card" style={{ padding: '36px', textAlign: 'center' }}>
+              <h3 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-strong)', marginBottom: '8px' }}>
+                Live Availability Grid
+              </h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', maxWidth: '440px', margin: '0 auto' }}>
+                Sign in with your workspace account to view live room occupancy and reserve time slots.
+              </p>
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="btn btn-primary"
+                style={{ marginTop: '16px', borderRadius: 'var(--radius-pill)' }}
+              >
+                Sign In to Workspace
+              </button>
+            </div>
+          )
         )}
 
         {activeTab === 'bookings' && (
-          <MyBookings />
+          user ? (
+            <MyBookings onOpenAuthModal={() => setAuthModalOpen(true)} />
+          ) : (
+            <div className="card" style={{ padding: '36px', textAlign: 'center' }}>
+              <h3 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-strong)', marginBottom: '8px' }}>
+                My Reservations
+              </h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', maxWidth: '440px', margin: '0 auto' }}>
+                Sign in with your workspace account to view, check in, or manage your room and lab reservations.
+              </p>
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="btn btn-primary"
+                style={{ marginTop: '16px', borderRadius: 'var(--radius-pill)' }}
+              >
+                Sign In to Workspace
+              </button>
+            </div>
+          )
         )}
 
         {activeTab === 'approvals' && (
@@ -254,7 +292,7 @@ export default function AppShell({ activeTab = 'dashboard' }) {
                 className="btn btn-primary"
                 style={{ marginTop: '16px', borderRadius: 'var(--radius-pill)' }}
               >
-                Sign In as Manager
+                {user ? 'Switch to Manager / Admin' : 'Sign In as Manager'}
               </button>
             </div>
           )
@@ -277,7 +315,7 @@ export default function AppShell({ activeTab = 'dashboard' }) {
                 className="btn btn-primary"
                 style={{ marginTop: '16px', borderRadius: 'var(--radius-pill)' }}
               >
-                Sign In as Admin
+                {user ? 'Switch to Admin Account' : 'Sign In as Admin'}
               </button>
             </div>
           )

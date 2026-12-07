@@ -33,8 +33,12 @@ export default function Sidebar({
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'catalog', label: 'Resources', icon: Layers },
-    { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-    { id: 'bookings', label: 'My Bookings', icon: CalendarCheck2 },
+    ...(user
+      ? [
+          { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+          { id: 'bookings', label: 'My Bookings', icon: CalendarCheck2 },
+        ]
+      : []),
     ...(canApprove
       ? [{ id: 'approvals', label: 'Approvals', icon: ShieldCheck, badgeCount: pendingApprovalsCount }]
       : []),

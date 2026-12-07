@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
   SlidersHorizontal,
-  Calendar,
-  X,
-  Check
+  Clock,
+  X
 } from 'lucide-react';
 
 const COMMON_AMENITIES = [
@@ -21,6 +20,31 @@ const COMMON_AMENITIES = [
   'Sound Isolation',
   'Dual Displays'
 ];
+
+const BASE_TIME_OPTIONS = [];
+for (let h = 7; h <= 21; h++) {
+  for (const m of [0, 30]) {
+    if (h === 21 && m === 30) continue;
+    const hh = String(h).padStart(2, '0');
+    const mm = String(m).padStart(2, '0');
+    const value = `${hh}:${mm}`;
+    const period = h >= 12 ? 'PM' : 'AM';
+    const hour12 = h % 12 === 0 ? 12 : h % 12;
+    const label = `${hour12}:${mm} ${period}`;
+    BASE_TIME_OPTIONS.push({ value, label });
+  }
+}
+
+function formatTimeOption(value) {
+  if (!value) return '';
+  const [hStr, mStr] = value.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (Number.isNaN(h) || Number.isNaN(m)) return value;
+  const period = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
+}
 
 export default function FilterToolbar({
   selectedDate,
@@ -69,6 +93,17 @@ export default function FilterToolbar({
     }
   };
 
+  const timeOptions = useMemo(() => {
+    const map = new Map(BASE_TIME_OPTIONS.map((opt) => [opt.value, opt]));
+    if (startTime && !map.has(startTime)) {
+      map.set(startTime, { value: startTime, label: formatTimeOption(startTime) });
+    }
+    if (endTime && !map.has(endTime)) {
+      map.set(endTime, { value: endTime, label: formatTimeOption(endTime) });
+    }
+    return Array.from(map.values()).sort((a, b) => a.value.localeCompare(b.value));
+  }, [startTime, endTime]);
+
   const activeFiltersCount =
     (selectedType ? 1 : 0) +
     (minCapacity ? 1 : 0) +
@@ -76,12 +111,12 @@ export default function FilterToolbar({
     (selectedFeatures?.length || 0);
 
   return (
-    <div style={{ position: 'relative', marginBottom: '24px' }}>
+    <div style={{ position: 'relative', marginBottom: '20px' }}>
       {/* Single White Rounded Bar */}
       <div
         className="card"
         style={{
-          padding: '12px 18px',
+          padding: '12px 16px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -89,132 +124,163 @@ export default function FilterToolbar({
           gap: '12px',
         }}
       >
-        {/* Left: Date Navigation Group */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        {/* Left: Today + Date Stepper Pill + Time Range Pill */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={handleToday}
             className="btn btn-outline btn-sm"
-            style={{ fontWeight: 600 }}
+            style={{ height: '38px', minHeight: '38px', padding: '0 14px', fontWeight: 600, borderRadius: 'var(--radius-input)' }}
           >
             Today
           </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+          {/* Unified Date Stepper & Picker Group */}
+          <div className="toolbar-control-group" style={{ overflow: 'hidden' }}>
             <button
               type="button"
               onClick={handlePrevDay}
-              className="btn-ghost btn-sm"
+              className="toolbar-step-btn"
               title="Previous Day"
-              style={{ padding: '6px', minWidth: '32px', borderRadius: '6px' }}
+              aria-label="Previous Day"
+              style={{ borderRight: '1px solid var(--border)' }}
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={15} />
             </button>
 
-            <div style={{ position: 'relative' }}>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="input-field"
-                style={{
-                  minHeight: '34px',
-                  height: '34px',
-                  padding: '4px 10px',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  width: '138px',
-                }}
-              />
-            </div>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              aria-label="Select date"
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-strong)',
+                fontFamily: 'var(--font-family)',
+                fontSize: '13px',
+                fontWeight: 600,
+                height: '100%',
+                padding: '0 10px',
+                outline: 'none',
+                cursor: 'pointer',
+                colorScheme: 'light',
+              }}
+            />
 
             <button
               type="button"
               onClick={handleNextDay}
-              className="btn-ghost btn-sm"
+              className="toolbar-step-btn"
               title="Next Day"
-              style={{ padding: '6px', minWidth: '32px', borderRadius: '6px' }}
+              aria-label="Next Day"
+              style={{ borderLeft: '1px solid var(--border)' }}
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={15} />
             </button>
+          </div>
+
+          {/* Unified Time Range Dropdown Group */}
+          <div className="toolbar-control-group" style={{ paddingLeft: '10px', paddingRight: '4px', gap: '2px' }}>
+            <Clock size={14} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+
+            <select
+              value={startTime}
+              onChange={(e) => {
+                const nextStart = e.target.value;
+                setStartTime?.(nextStart);
+                if (endTime && nextStart >= endTime) {
+                  const idx = timeOptions.findIndex((o) => o.value === nextStart);
+                  if (idx !== -1 && idx + 2 < timeOptions.length) {
+                    setEndTime?.(timeOptions[idx + 2].value);
+                  } else if (idx !== -1 && idx + 1 < timeOptions.length) {
+                    setEndTime?.(timeOptions[idx + 1].value);
+                  }
+                }
+              }}
+              aria-label="Start time"
+              className="toolbar-inline-select"
+            >
+              {timeOptions.map((opt) => (
+                <option key={`start-${opt.value}`} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <ArrowRight size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+
+            <select
+              value={endTime}
+              onChange={(e) => setEndTime?.(e.target.value)}
+              aria-label="End time"
+              className="toolbar-inline-select"
+            >
+              {timeOptions
+                .filter((opt) => !startTime || opt.value > startTime)
+                .map((opt) => (
+                  <option key={`end-${opt.value}`} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+            </select>
           </div>
         </div>
 
-        {/* Center: Time Window Range */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <input
-            type="time"
-            value={startTime}
-            onChange={(e) => setStartTime?.(e.target.value)}
-            className="input-field"
-            style={{
-              minHeight: '34px',
-              height: '34px',
-              padding: '4px 8px',
-              fontSize: '13px',
-              width: '95px',
-            }}
-          />
-
-          <ArrowRight size={14} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-
-          <input
-            type="time"
-            value={endTime}
-            onChange={(e) => setEndTime?.(e.target.value)}
-            className="input-field"
-            style={{
-              minHeight: '34px',
-              height: '34px',
-              padding: '4px 8px',
-              fontSize: '13px',
-              width: '95px',
-            }}
-          />
-        </div>
-
         {/* Right: Available Toggle & More Filters */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap', marginLeft: 'auto' }}>
-          {/* "Available only" Toggle Switch */}
-          <label
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginLeft: 'auto' }}>
+          {/* "Available only" Toggle Pill */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={availableOnly}
+            onClick={() => setAvailableOnly(!availableOnly)}
             style={{
+              height: '38px',
+              padding: '0 12px',
+              borderRadius: 'var(--radius-input)',
+              border: '1px solid',
+              borderColor: availableOnly ? 'var(--primary)' : 'var(--border)',
+              backgroundColor: availableOnly ? 'var(--accent-lime-soft)' : 'var(--bg-subtle)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
               cursor: 'pointer',
               userSelect: 'none',
+              fontFamily: 'var(--font-family)',
               fontSize: '13px',
               color: 'var(--text-strong)',
-              fontWeight: 500,
+              fontWeight: availableOnly ? 600 : 500,
+              transition: 'all var(--transition-fast)',
             }}
           >
-            <div
-              onClick={() => setAvailableOnly(!availableOnly)}
+            <span
               style={{
-                width: '36px',
-                height: '20px',
+                width: '32px',
+                height: '18px',
                 borderRadius: '9999px',
-                backgroundColor: availableOnly ? 'var(--primary)' : '#D1D5DB',
+                backgroundColor: availableOnly ? 'var(--primary)' : '#CBD5E1',
                 position: 'relative',
                 transition: 'background-color var(--transition-fast)',
+                flexShrink: 0,
               }}
             >
-              <div
+              <span
                 style={{
-                  width: '16px',
-                  height: '16px',
+                  width: '14px',
+                  height: '14px',
                   borderRadius: '50%',
                   backgroundColor: '#FFFFFF',
                   position: 'absolute',
                   top: '2px',
-                  left: availableOnly ? '18px' : '2px',
+                  left: availableOnly ? '16px' : '2px',
                   transition: 'left var(--transition-fast)',
                   boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
                 }}
               />
-            </div>
+            </span>
             <span>Available only</span>
-          </label>
+          </button>
 
           {/* "More filters" Button */}
           <button
@@ -222,11 +288,16 @@ export default function FilterToolbar({
             onClick={() => setDrawerOpen(!drawerOpen)}
             className={`btn btn-outline btn-sm ${drawerOpen ? 'btn-secondary' : ''}`}
             style={{
+              height: '38px',
+              minHeight: '38px',
+              padding: '0 14px',
+              borderRadius: 'var(--radius-input)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
               fontWeight: 600,
-              backgroundColor: drawerOpen ? 'var(--bg-subtle)' : 'transparent',
+              backgroundColor: drawerOpen || activeFiltersCount > 0 ? 'var(--bg-subtle)' : '#FFFFFF',
+              borderColor: drawerOpen || activeFiltersCount > 0 ? 'var(--primary)' : 'var(--border)',
             }}
           >
             <SlidersHorizontal size={14} />
@@ -265,8 +336,8 @@ export default function FilterToolbar({
             width: '100%',
             maxWidth: '460px',
             padding: '20px',
-            zIndex: 'var(--z-dropdown)',
-            boxShadow: 'var(--shadow-popover)',
+            zIndex: 60,
+            boxShadow: '0 16px 40px rgba(11, 36, 32, 0.14), 0 4px 12px rgba(16, 24, 40, 0.06)',
             animation: 'fadeIn 120ms ease-out',
           }}
         >

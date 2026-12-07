@@ -68,8 +68,12 @@ export default function TopNavbar({
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'catalog', label: 'Spaces & Rooms', icon: Building2 },
-    { id: 'calendar', label: 'Availability Grid', icon: Calendar },
-    { id: 'bookings', label: 'My Reservations', icon: Clock },
+    ...(user
+      ? [
+          { id: 'calendar', label: 'Availability Grid', icon: Calendar },
+          { id: 'bookings', label: 'My Reservations', icon: Clock },
+        ]
+      : []),
     ...(canApprove
       ? [
           {
@@ -80,12 +84,21 @@ export default function TopNavbar({
           },
         ]
       : []),
-    { id: 'reports', label: 'Analytics Reports', icon: BarChart3 },
+    ...(isAdmin
+      ? [{ id: 'reports', label: 'Analytics Reports', icon: BarChart3 }]
+      : []),
   ];
 
   const handleNavClick = (tabId) => {
     setActiveTab(tabId);
     setMobileMenuOpen(false);
+  };
+
+  const canRoleAccessTab = (role, tabId) => {
+    if (tabId === 'reports') return role === 'ROLE_ADMIN';
+    if (tabId === 'approvals') return role === 'ROLE_ADMIN' || role === 'ROLE_MANAGER';
+    if (tabId === 'bookings' || tabId === 'calendar') return Boolean(role);
+    return true;
   };
 
   return (
@@ -297,7 +310,7 @@ export default function TopNavbar({
               }}
             >
               <Bell size={16} color="var(--text-strong)" strokeWidth={1.8} />
-              {pendingApprovalsCount > 0 && (
+              {canApprove && pendingApprovalsCount > 0 && (
                 <span
                   style={{
                     position: 'absolute',
@@ -348,34 +361,47 @@ export default function TopNavbar({
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {pendingApprovalsCount > 0 ? (
-                    <div
-                      onClick={() => {
-                        setNotificationsOpen(false);
-                        onOpenApprovals?.();
-                      }}
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: '10px',
-                        backgroundColor: 'var(--warning-soft)',
-                        border: '1px solid var(--warning-border)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--warning)' }}>
-                        <Shield size={14} /> {pendingApprovalsCount} Approvals Pending
+                  {canApprove && (
+                    pendingApprovalsCount > 0 ? (
+                      <div
+                        onClick={() => {
+                          setNotificationsOpen(false);
+                          onOpenApprovals?.();
+                        }}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: '10px',
+                          backgroundColor: 'var(--warning-soft)',
+                          border: '1px solid var(--warning-border)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--warning)' }}>
+                          <Shield size={14} /> {pendingApprovalsCount} Approvals Pending
+                        </div>
+                        <p style={{ fontSize: '11px', color: 'var(--text-body)', marginTop: '4px', lineHeight: 1.4 }}>
+                          Restricted space requests require managerial review. Click to inspect queue.
+                        </p>
                       </div>
-                      <p style={{ fontSize: '11px', color: 'var(--text-body)', marginTop: '4px', lineHeight: 1.4 }}>
-                        Restricted space requests require managerial review. Click to inspect queue.
-                      </p>
-                    </div>
-                  ) : (
+                    ) : (
+                      <div style={{ padding: '10px 12px', borderRadius: '10px', backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--success)' }}>
+                          <CheckCircle2 size={14} /> Approvals Queue Clear
+                        </div>
+                        <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                          No pending restricted room sign-offs requiring action.
+                        </p>
+                      </div>
+                    )
+                  )}
+
+                  {!user && (
                     <div style={{ padding: '10px 12px', borderRadius: '10px', backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--success)' }}>
-                        <CheckCircle2 size={14} /> Approvals Queue Clear
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--primary)' }}>
+                        <Lock size={14} /> Guest Preview Mode
                       </div>
                       <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        No pending restricted room sign-offs requiring action.
+                        Sign in to view your reservation alerts and room check-in reminders.
                       </p>
                     </div>
                   )}
@@ -491,6 +517,9 @@ export default function TopNavbar({
                           onClick={async () => {
                             await quickSwitch(preset);
                             setProfileDropdownOpen(false);
+                            if (!canRoleAccessTab(preset.role, activeTab)) {
+                              setActiveTab('dashboard');
+                            }
                           }}
                           style={{
                             display: 'flex',
@@ -560,6 +589,9 @@ export default function TopNavbar({
                       onClick={() => {
                         setProfileDropdownOpen(false);
                         logout();
+                        if (!canRoleAccessTab(null, activeTab)) {
+                          setActiveTab('dashboard');
+                        }
                       }}
                       style={{
                         width: '100%',

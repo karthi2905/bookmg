@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { resourceApi } from '../api/client';
+import { resourceApi, bookingApi } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { RESOURCE_IMAGE_MAP } from '../constants/facilities';
 import FilterToolbar from './FilterToolbar';
 import {
@@ -30,23 +31,18 @@ import {
 const PAGE_SIZE = 12;
 
 export default function ResourceCatalog({ onBookResource, onNewResourceClick, isAdmin }) {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [allResources, setAllResources] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [availabilityMap, setAvailabilityMap] = useState({});
 
   // Filter state initialized from query params
   const [selectedType, setSelectedType] = useState(() => searchParams.get('type') || '');
   const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [selectedCampus, setSelectedCampus] = useState(() => searchParams.get('location') || '');
-  const [capacityFilter, setCapacityFilter] = useState(() => {
-    const minCap = searchParams.get('minCapacity');
-    if (!minCap) return 'ALL';
-    const num = parseInt(minCap, 10);
-    if (num <= 4) return 'SMALL';
-    if (num <= 10) return 'MEDIUM';
-    if (num <= 25) return 'LARGE';
-    return 'EXTRA_LARGE';
-  });
+  const [capacityFilter, setCapacityFilter] = useState('ALL');
+  const [minCapacity, setMinCapacity] = useState(() => searchParams.get('minCapacity') || '');
   const [restrictedOnly, setRestrictedOnly] = useState(() => searchParams.get('restricted') === 'true');
   const [selectedFeatures, setSelectedFeatures] = useState([]);
   const [sortBy, setSortBy] = useState('POPULAR');
@@ -83,6 +79,33 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
   useEffect(() => {
     fetchResources();
   }, []);
+
+  useEffect(() => {
+    if (!availableOnly || !user || allResources.length === 0) {
+      return;
+    }
+    let cancelled = false;
+    const loadAvailability = async () => {
+      const results = {};
+      await Promise.all(
+        allResources.map(async (r) => {
+          try {
+            const res = await bookingApi.getAvailability(r.id, selectedDate);
+            results[r.id] = res.data?.bookedSlots || [];
+          } catch {
+            results[r.id] = [];
+          }
+        })
+      );
+      if (!cancelled) {
+        setAvailabilityMap(results);
+      }
+    };
+    loadAvailability();
+    return () => {
+      cancelled = true;
+    };
+  }, [availableOnly, user, allResources, selectedDate]);
 
   // If URL has bookId query param, automatically trigger booking modal
   useEffect(() => {
@@ -171,6 +194,14 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
       list = list.filter((r) => r.capacity >= 31);
     }
 
+    // 4b. Minimum capacity dropdown (More filters)
+    if (minCapacity) {
+      const minNum = parseInt(minCapacity, 10);
+      if (!Number.isNaN(minNum)) {
+        list = list.filter((r) => r.capacity >= minNum);
+      }
+    }
+
     // 5. Restricted only
     if (restrictedOnly) {
       list = list.filter((r) => r.restricted);
@@ -181,6 +212,25 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
       list = list.filter((r) =>
         selectedFeatures.every((f) => r.features?.includes(f))
       );
+    }
+
+    // 6b. Available only for selected date & time window
+    if (availableOnly && user) {
+      const toMinutes = (tStr) => {
+        if (!tStr) return 0;
+        const [h, m] = tStr.split(':').map(Number);
+        return h * 60 + m;
+      };
+      const reqStart = toMinutes(startTime);
+      const reqEnd = toMinutes(endTime);
+      list = list.filter((r) => {
+        const slots = availabilityMap[r.id] || [];
+        return !slots.some((b) => {
+          const bStart = toMinutes(b.startTime?.split('T')[1]?.substring(0, 5));
+          const bEnd = toMinutes(b.endTime?.split('T')[1]?.substring(0, 5));
+          return reqStart < bEnd && reqEnd > bStart;
+        });
+      });
     }
 
     // 7. Sort
@@ -200,12 +250,12 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
     }
 
     return list;
-  }, [allResources, selectedType, search, selectedCampus, capacityFilter, restrictedOnly, selectedFeatures, sortBy]);
+  }, [allResources, selectedType, search, selectedCampus, capacityFilter, minCapacity, restrictedOnly, selectedFeatures, availableOnly, user, availabilityMap, startTime, endTime, sortBy]);
 
   // Reset to page 1 on filter changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedType, search, selectedCampus, capacityFilter, restrictedOnly, selectedFeatures, sortBy]);
+  }, [selectedType, search, selectedCampus, capacityFilter, minCapacity, restrictedOnly, selectedFeatures, availableOnly, selectedDate, startTime, endTime, sortBy]);
 
   // Paginated Slice
   const totalPages = Math.ceil(filteredResources.length / PAGE_SIZE) || 1;
@@ -220,8 +270,10 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
     setSearch('');
     setSelectedCampus('');
     setCapacityFilter('ALL');
+    setMinCapacity('');
     setRestrictedOnly(false);
     setSelectedFeatures([]);
+    setAvailableOnly(false);
     setSortBy('POPULAR');
     setShowAllPages(false);
   };
@@ -405,13 +457,17 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
           </div>
 
           {/* Campus / Location Filter */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: '180px' }}>
-            <Building size={15} color="var(--text-muted)" />
+          <div style={{ position: 'relative', minWidth: '200px' }}>
+            <Building
+              size={15}
+              color="var(--text-muted)"
+              style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            />
             <select
               className="select-field"
               value={selectedCampus}
               onChange={(e) => setSelectedCampus(e.target.value)}
-              style={{ height: '38px', fontSize: '13px' }}
+              style={{ height: '38px', minHeight: '38px', paddingLeft: '36px', fontSize: '13px', fontWeight: 500 }}
             >
               <option value="">All Campus Buildings</option>
               {campusOptions.map((campus) => (
@@ -423,13 +479,17 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
           </div>
 
           {/* Sort Dropdown */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: '170px' }}>
-            <ArrowUpDown size={15} color="var(--text-muted)" />
+          <div style={{ position: 'relative', minWidth: '195px' }}>
+            <ArrowUpDown
+              size={15}
+              color="var(--text-muted)"
+              style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            />
             <select
               className="select-field"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              style={{ height: '38px', fontSize: '13px' }}
+              style={{ height: '38px', minHeight: '38px', paddingLeft: '36px', fontSize: '13px', fontWeight: 500 }}
             >
               <option value="POPULAR">Most Popular</option>
               <option value="CAPACITY_DESC">Capacity: High to Low</option>
@@ -501,7 +561,7 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
               Showing <strong>{filteredResources.length}</strong> of {allResources.length} spaces
             </span>
 
-            {(search || selectedCampus || capacityFilter !== 'ALL' || restrictedOnly || selectedType) && (
+            {(search || selectedCampus || capacityFilter !== 'ALL' || minCapacity || restrictedOnly || selectedType || selectedFeatures.length > 0) && (
               <button
                 type="button"
                 onClick={handleResetFilters}
@@ -527,8 +587,8 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
         setAvailableOnly={setAvailableOnly}
         selectedType={selectedType}
         setSelectedType={setSelectedType}
-        minCapacity=""
-        setMinCapacity={() => {}}
+        minCapacity={minCapacity}
+        setMinCapacity={setMinCapacity}
         restrictedOnly={restrictedOnly}
         setRestrictedOnly={setRestrictedOnly}
         selectedFeatures={selectedFeatures}

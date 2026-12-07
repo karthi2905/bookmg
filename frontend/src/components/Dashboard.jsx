@@ -16,14 +16,15 @@ import {
 } from 'lucide-react';
 
 export default function Dashboard({ onNavigate, onBookResource }) {
-  const { user, canApprove } = useAuth();
+  const { user, isAdmin, canApprove } = useAuth();
   const [upcomingBookings, setUpcomingBookings] = useState([]);
   const [featuredResources, setFeaturedResources] = useState([]);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
   const [stats, setStats] = useState({
     upcomingCount: 0,
     checkedInCount: 0,
-    utilisationRate: 68,
+    utilisationRate: 0,
+    totalSpacesCount: 0,
   });
   const [loading, setLoading] = useState(true);
 
@@ -55,10 +56,13 @@ export default function Dashboard({ onNavigate, onBookResource }) {
 
         setUpcomingBookings(upcoming.slice(0, 5));
 
-        // Fetch resources for quick book
+        // Fetch active resources for quick book & count
+        let totalSpaces = 0;
         try {
           const resourcesRes = await resourceApi.getResources();
-          setFeaturedResources((resourcesRes.data || []).slice(0, 4));
+          const activeResources = (resourcesRes.data || []).filter((r) => r.active !== false);
+          totalSpaces = activeResources.length;
+          setFeaturedResources(activeResources.slice(0, 4));
         } catch {
           // Keep empty or fallback
         }
@@ -69,29 +73,32 @@ export default function Dashboard({ onNavigate, onBookResource }) {
           try {
             const approvalsRes = await approvalApi.getPending();
             pendingCount = approvalsRes.data?.length || 0;
-            setPendingApprovalsCount(pendingCount);
           } catch (err) {
             console.warn('Approvals fetch error:', err);
           }
         }
+        setPendingApprovalsCount(pendingCount);
 
-        // Fetch utilization report if available
-        let utilRate = 68;
-        try {
-          const now = new Date();
-          const todayStr = now.toISOString().split('T')[0];
-          const repRes = await reportApi.getUtilisationReport(todayStr, todayStr);
-          if (repRes.data?.overallUtilisationRatePercent) {
-            utilRate = repRes.data.overallUtilisationRatePercent;
+        // Fetch enterprise utilization report only for admins
+        let utilRate = 0;
+        if (user && isAdmin) {
+          try {
+            const now = new Date();
+            const todayStr = now.toISOString().split('T')[0];
+            const repRes = await reportApi.getUtilisationReport(todayStr, todayStr);
+            if (typeof repRes.data?.overallUtilisationRatePercent === 'number') {
+              utilRate = repRes.data.overallUtilisationRatePercent;
+            }
+          } catch {
+            // Keep 0 if report unavailable
           }
-        } catch {
-          // Fallback demo number
         }
 
         setStats({
           upcomingCount: upcoming.length,
           checkedInCount: checkedInToday,
           utilisationRate: utilRate,
+          totalSpacesCount: totalSpaces,
         });
       } catch (err) {
         console.error('Failed to load dashboard:', err);
@@ -101,7 +108,7 @@ export default function Dashboard({ onNavigate, onBookResource }) {
     };
 
     loadDashboardData();
-  }, [canApprove, user]);
+  }, [canApprove, isAdmin, user]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -143,7 +150,11 @@ export default function Dashboard({ onNavigate, onBookResource }) {
         }}
       >
         {/* Card 1: Upcoming Bookings */}
-        <div className="card" style={{ padding: '20px' }}>
+        <div
+          className="card"
+          onClick={() => user && onNavigate?.('bookings')}
+          style={{ padding: '20px', cursor: user ? 'pointer' : 'default' }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-muted)' }}>
               Upcoming Bookings
@@ -163,18 +174,22 @@ export default function Dashboard({ onNavigate, onBookResource }) {
             </div>
           </div>
           <div style={{ fontSize: '32px', fontWeight: 700, color: 'var(--text-strong)', lineHeight: 1 }}>
-            {stats.upcomingCount}
+            {user ? stats.upcomingCount : '—'}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>
-            Active sessions in schedule
+            {user ? 'Active sessions in schedule' : 'Sign in to view your schedule'}
           </div>
         </div>
 
-        {/* Card 2: Pending Approvals (for approvers/admin) or Active Spaces */}
-        <div className="card" style={{ padding: '20px' }}>
+        {/* Card 2: Pending Approvals (for approvers/admin) or Access Role */}
+        <div
+          className="card"
+          onClick={() => canApprove && onNavigate?.('approvals')}
+          style={{ padding: '20px', cursor: canApprove ? 'pointer' : 'default' }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-muted)' }}>
-              {canApprove ? 'Pending Approvals' : 'Access Permissions'}
+              {canApprove ? 'Pending Approvals' : user ? 'Access Level' : 'Workspace Mode'}
             </span>
             <div
               style={{
@@ -191,10 +206,14 @@ export default function Dashboard({ onNavigate, onBookResource }) {
             </div>
           </div>
           <div style={{ fontSize: '32px', fontWeight: 700, color: 'var(--text-strong)', lineHeight: 1 }}>
-            {canApprove ? pendingApprovalsCount : 'Verified'}
+            {canApprove ? pendingApprovalsCount : user ? 'Employee' : 'Guest'}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>
-            {canApprove ? 'Restricted requests awaiting signoff' : 'Authorized for labs & rooms'}
+            {canApprove
+              ? 'Restricted requests awaiting signoff'
+              : user
+              ? 'Standard room & lab request access'
+              : 'Browse catalog; sign in to reserve'}
           </div>
         </div>
 
@@ -219,18 +238,22 @@ export default function Dashboard({ onNavigate, onBookResource }) {
             </div>
           </div>
           <div style={{ fontSize: '32px', fontWeight: 700, color: 'var(--text-strong)', lineHeight: 1 }}>
-            {stats.checkedInCount}
+            {user ? stats.checkedInCount : '—'}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>
             Confirmed within 15m window
           </div>
         </div>
 
-        {/* Card 4: Utilisation This Week */}
-        <div className="card" style={{ padding: '20px' }}>
+        {/* Card 4: Utilisation (Admin only) or Available Spaces (Employee/Manager/Guest) */}
+        <div
+          className="card"
+          onClick={() => onNavigate?.(isAdmin ? 'reports' : 'catalog')}
+          style={{ padding: '20px', cursor: 'pointer' }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-muted)' }}>
-              Utilisation This Week
+              {isAdmin ? 'Utilisation This Week' : 'Available Spaces'}
             </span>
             <div
               style={{
@@ -243,14 +266,14 @@ export default function Dashboard({ onNavigate, onBookResource }) {
                 justifyContent: 'center',
               }}
             >
-              <TrendingUp size={16} color="var(--primary)" />
+              {isAdmin ? <TrendingUp size={16} color="var(--primary)" /> : <Building size={16} color="var(--primary)" />}
             </div>
           </div>
           <div style={{ fontSize: '32px', fontWeight: 700, color: 'var(--text-strong)', lineHeight: 1 }}>
-            {stats.utilisationRate}%
+            {isAdmin ? `${stats.utilisationRate}%` : stats.totalSpacesCount}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>
-            Optimal space efficiency
+            {isAdmin ? 'Campus space efficiency' : 'Active rooms, labs & equipment'}
           </div>
         </div>
       </div>
@@ -285,14 +308,16 @@ export default function Dashboard({ onNavigate, onBookResource }) {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigate?.('bookings')}
-              className="btn btn-ghost btn-sm"
-              style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary)' }}
-            >
-              View all <ArrowRight size={14} />
-            </button>
+            {user && (
+              <button
+                type="button"
+                onClick={() => onNavigate?.('bookings')}
+                className="btn btn-ghost btn-sm"
+                style={{ fontSize: '12px', fontWeight: 600, color: 'var(--primary)' }}
+              >
+                View all <ArrowRight size={14} />
+              </button>
+            )}
           </div>
 
           {upcomingBookings.length === 0 ? (
@@ -302,7 +327,9 @@ export default function Dashboard({ onNavigate, onBookResource }) {
                 No upcoming bookings
               </div>
               <p style={{ fontSize: '13px', marginTop: '4px' }}>
-                You have no scheduled bookings today. Explore the catalog to reserve a space.
+                {user
+                  ? 'You have no scheduled bookings today. Explore the catalog to reserve a space.'
+                  : 'Sign in to view your scheduled meetings and lab reservations.'}
               </p>
             </div>
           ) : (

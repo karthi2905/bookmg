@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 export default function Navbar({ activeTab, setActiveTab, pendingApprovalsCount, onOpenAuthModal }) {
-  const { user, logout, quickSwitch, canApprove } = useAuth();
+  const { user, logout, quickSwitch, isAdmin, canApprove } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   return (
@@ -69,33 +69,37 @@ export default function Navbar({ activeTab, setActiveTab, pendingApprovalsCount,
           <Layers size={16} /> Catalog & Book
         </button>
 
-        <button
-          onClick={() => setActiveTab('calendar')}
-          className="btn"
-          style={{
-            background: activeTab === 'calendar' ? '#1e293b' : 'transparent',
-            color: activeTab === 'calendar' ? '#ffffff' : '#94a3b8',
-            border: activeTab === 'calendar' ? '1px solid rgba(255,255,255,0.1)' : 'none',
-            fontSize: '0.85rem',
-            padding: '8px 14px'
-          }}
-        >
-          <Clock size={16} /> Availability Grid
-        </button>
+        {user && (
+          <>
+            <button
+              onClick={() => setActiveTab('calendar')}
+              className="btn"
+              style={{
+                background: activeTab === 'calendar' ? '#1e293b' : 'transparent',
+                color: activeTab === 'calendar' ? '#ffffff' : '#94a3b8',
+                border: activeTab === 'calendar' ? '1px solid rgba(255,255,255,0.1)' : 'none',
+                fontSize: '0.85rem',
+                padding: '8px 14px'
+              }}
+            >
+              <Clock size={16} /> Availability Grid
+            </button>
 
-        <button
-          onClick={() => setActiveTab('bookings')}
-          className="btn"
-          style={{
-            background: activeTab === 'bookings' ? '#1e293b' : 'transparent',
-            color: activeTab === 'bookings' ? '#ffffff' : '#94a3b8',
-            border: activeTab === 'bookings' ? '1px solid rgba(255,255,255,0.1)' : 'none',
-            fontSize: '0.85rem',
-            padding: '8px 14px'
-          }}
-        >
-          <Calendar size={16} /> My Bookings
-        </button>
+            <button
+              onClick={() => setActiveTab('bookings')}
+              className="btn"
+              style={{
+                background: activeTab === 'bookings' ? '#1e293b' : 'transparent',
+                color: activeTab === 'bookings' ? '#ffffff' : '#94a3b8',
+                border: activeTab === 'bookings' ? '1px solid rgba(255,255,255,0.1)' : 'none',
+                fontSize: '0.85rem',
+                padding: '8px 14px'
+              }}
+            >
+              <Calendar size={16} /> My Bookings
+            </button>
+          </>
+        )}
 
         {canApprove && (
           <button
@@ -127,19 +131,21 @@ export default function Navbar({ activeTab, setActiveTab, pendingApprovalsCount,
           </button>
         )}
 
-        <button
-          onClick={() => setActiveTab('reports')}
-          className="btn"
-          style={{
-            background: activeTab === 'reports' ? '#1e293b' : 'transparent',
-            color: activeTab === 'reports' ? '#ffffff' : '#94a3b8',
-            border: activeTab === 'reports' ? '1px solid rgba(255,255,255,0.1)' : 'none',
-            fontSize: '0.85rem',
-            padding: '8px 14px'
-          }}
-        >
-          <BarChart3 size={16} /> Analytics
-        </button>
+        {isAdmin && (
+          <button
+            onClick={() => setActiveTab('reports')}
+            className="btn"
+            style={{
+              background: activeTab === 'reports' ? '#1e293b' : 'transparent',
+              color: activeTab === 'reports' ? '#ffffff' : '#94a3b8',
+              border: activeTab === 'reports' ? '1px solid rgba(255,255,255,0.1)' : 'none',
+              fontSize: '0.85rem',
+              padding: '8px 14px'
+            }}
+          >
+            <BarChart3 size={16} /> Analytics
+          </button>
+        )}
       </div>
 
       {/* User Session & Authentication Area */}
