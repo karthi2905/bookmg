@@ -113,8 +113,18 @@ export const FEATURE_INFO = {
   'Live Broadcast Deck': { label: 'Live Broadcast Switcher Deck', icon: 'Video' },
 };
 
-// Realistic mock images / gradients for all 36 enterprise demo resources
+// Verified photos for enterprise rooms, halls, labs, and equipment
 export const RESOURCE_IMAGE_MAP = {
+  // Landing Showcase & Core Spaces
+  'Innovation Boardroom': 'https://images.unsplash.com/photo-1517502884422-41eaead166d4?auto=format&fit=crop&w=800&q=80',
+  'Electronics Lab': 'https://images.unsplash.com/photo-1581092162384-8987c1d64718?auto=format&fit=crop&w=800&q=80',
+  'Chemistry Lab': 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=800&q=80',
+  'Prototyping Lab': 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=800&q=80',
+  'Video Conference Pod': 'https://images.unsplash.com/photo-1527192491265-7e15c55b1ed2?auto=format&fit=crop&w=800&q=80',
+  'GPU Workstation': 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=800&q=80',
+  'Training Room': 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=800&q=80',
+  'Huddle Room': 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=800&q=80',
+
   // Boardrooms & Suites
   'Executive Boardroom Alpha': 'https://images.unsplash.com/photo-1517502884422-41eaead166d4?auto=format&fit=crop&w=800&q=80',
   'Executive Boardroom Beta': 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=800&q=80',
@@ -122,20 +132,24 @@ export const RESOURCE_IMAGE_MAP = {
   'Mountain View Pavilion': 'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=800&q=80',
   'Turing Council Chamber': 'https://images.unsplash.com/photo-1431540015161-0bf868a2d407?auto=format&fit=crop&w=800&q=80',
 
-  // Keynote Auditoriums
+  // Keynote Auditoriums & Conference Halls
   'Grand Auditorium': 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=800&q=80',
   'Kepler Amphitheater': 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80',
   'Apollo Town Hall': 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80',
   'Aurora Showcase Theater': 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=800&q=80',
   'Ada Lovelace Keynote Hall': 'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&w=800&q=80',
+  'Olympus All-Hands Amphitheater': 'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?auto=format&fit=crop&w=800&q=80',
+  'Grace Hopper Keynote Stage': 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&w=800&q=80',
+  'Shannon Information Hall': 'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&w=800&q=80',
+  'Curie Colloquium Auditorium': 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80',
 
-  // Collaboration Huddles
+  // Collaboration Huddles & Studios
   'Innovation Huddle 1': 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80',
   'Innovation Huddle 2': 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&w=800&q=80',
   'Dynamo Pod 3A': 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=800&q=80',
   'Dynamo Pod 3B': 'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=800&q=80',
   'Lambda Brainstorming Studio': 'https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=800&q=80',
-  'Pixel Creative Huddle': 'https://images.unsplash.com/photo-1534972195531-a756b1126f24?auto=format&fit=crop&w=800&q=80',
+  'Pixel Creative Huddle': 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=800&q=80',
   'Prime Collaboration Space': 'https://images.unsplash.com/photo-1576267423445-b2e0074d68a4?auto=format&fit=crop&w=800&q=80',
   'Nexus Sprint Room': 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=800&q=80',
   'Matrix Strategy Pod': 'https://images.unsplash.com/photo-1527192491265-7e15c55b1ed2?auto=format&fit=crop&w=800&q=80',
@@ -143,7 +157,7 @@ export const RESOURCE_IMAGE_MAP = {
 
   // Labs
   'Quantum Computing Lab': 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
-  'Hardware Prototyping Lab': 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?auto=format&fit=crop&w=800&q=80',
+  'Hardware Prototyping Lab': 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=800&q=80',
   'Silicon Validation Lab': 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=800&q=80',
   'Robotics & Drone Flight Testbed': 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=800&q=80',
   'RF & Microwave Anechoic Chamber': 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=800&q=80',
@@ -158,26 +172,76 @@ export const RESOURCE_IMAGE_MAP = {
   'Dual RTX A6000 GPU Mobile Rig': 'https://images.unsplash.com/photo-1587202372775-e229f172b9d7?auto=format&fit=crop&w=800&q=80',
   'Studio Telepresence Broadcast Cart': 'https://images.unsplash.com/photo-1587825140708-dfaf72ae4b04?auto=format&fit=crop&w=800&q=80',
   'FLIR High-Speed Thermal Imaging Rig': 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80',
+  'Industrial MakerBot 3D Printer': 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
   'Mobile Podcast & Audio Studio Kit': 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=800&q=80',
-  // New Keynote Auditoriums & Halls
-  'Olympus All-Hands Amphitheater': 'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?auto=format&fit=crop&w=800&q=80',
-  'Grace Hopper Keynote Stage': 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&w=800&q=80',
-  'Shannon Information Hall': 'https://images.unsplash.com/photo-1475721027785-f74eccf877e2?auto=format&fit=crop&w=800&q=80',
-  'Curie Colloquium Auditorium': 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80',
 
-  // New Executive Boardrooms & Suites
+  // Executive Boardrooms & Suites
   'Rainier Vision Boardroom': 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=800&q=80',
   'Sun Valley Summit Room': 'https://images.unsplash.com/photo-1517502884422-41eaead166d4?auto=format&fit=crop&w=800&q=80',
   'Charleston Executive Suite': 'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=800&q=80',
 
-  // New Tech War Rooms, Studios & Focus Pods
+  // Tech War Rooms, Studios & Focus Pods
   'Android Collaboration Studio': 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=800&q=80',
   'Kubernetes Cluster Room': 'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=800&q=80',
   'TensorFlow Deep Learning Suite': 'https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=800&q=80',
   'Day One Innovation War Room': 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=800&q=80',
   'Borg Platform Strategy Room': 'https://images.unsplash.com/photo-1527192491265-7e15c55b1ed2?auto=format&fit=crop&w=800&q=80',
-  'DeepMind Think Tank 5': 'https://images.unsplash.com/photo-1534972195531-a756b1126f24?auto=format&fit=crop&w=800&q=80',
+  'DeepMind Think Tank 5': 'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=800&q=80',
   'Chromium Sprint Hub 2B': 'https://images.unsplash.com/photo-1576267423445-b2e0074d68a4?auto=format&fit=crop&w=800&q=80',
   'Pixel Design Critique Room': 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=800&q=80',
-  'Apollo Focus Pod 1A': 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80'
+  'Apollo Focus Pod 1A': 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80',
 };
+
+export const LOCAL_FALLBACK_IMAGES = {
+  BOARDROOM: '/images/spaces/boardroom.jpg',
+  MEETING_ROOM: '/images/spaces/meeting-room.jpg',
+  HUDDLE: '/images/spaces/huddle-pod.jpg',
+  CONFERENCE_HALL: '/images/spaces/conference-hall.jpg',
+  LAB: '/images/spaces/lab.jpg',
+  LAB_BENCH: '/images/spaces/lab.jpg',
+  EQUIPMENT: '/images/spaces/equipment.jpg',
+};
+
+export function getFallbackImageByType(type, name = '') {
+  const lower = (name || '').toLowerCase();
+  if (type === 'CONFERENCE_HALL' || lower.includes('hall') || lower.includes('auditorium') || lower.includes('amphitheater') || lower.includes('theater') || lower.includes('stage')) {
+    return LOCAL_FALLBACK_IMAGES.CONFERENCE_HALL;
+  }
+  if (type === 'LAB' || type === 'LAB_BENCH' || lower.includes('lab') || lower.includes('chamber') || lower.includes('cleanroom') || lower.includes('testbed')) {
+    return LOCAL_FALLBACK_IMAGES.LAB;
+  }
+  if (type === 'EQUIPMENT' || lower.includes('projector') || lower.includes('rig') || lower.includes('kit') || lower.includes('printer') || lower.includes('analyzer')) {
+    return LOCAL_FALLBACK_IMAGES.EQUIPMENT;
+  }
+  if (lower.includes('boardroom') || lower.includes('suite') || lower.includes('council') || lower.includes('summit') || lower.includes('pavilion')) {
+    return LOCAL_FALLBACK_IMAGES.BOARDROOM;
+  }
+  if (lower.includes('huddle') || lower.includes('pod') || lower.includes('hub') || lower.includes('studio')) {
+    return LOCAL_FALLBACK_IMAGES.HUDDLE;
+  }
+  return LOCAL_FALLBACK_IMAGES.MEETING_ROOM;
+}
+
+export function getResourceImage(resourceOrName, fallbackType) {
+  if (typeof resourceOrName === 'string') {
+    return RESOURCE_IMAGE_MAP[resourceOrName] || getFallbackImageByType(fallbackType, resourceOrName);
+  }
+  if (!resourceOrName) {
+    return getFallbackImageByType(fallbackType, '');
+  }
+  const explicitUrl = resourceOrName.imageUrl || resourceOrName.image;
+  if (explicitUrl && explicitUrl.trim()) {
+    return explicitUrl.trim();
+  }
+  const name = resourceOrName.name || resourceOrName.resourceName || '';
+  const type = resourceOrName.type || resourceOrName.resourceType || fallbackType;
+  return RESOURCE_IMAGE_MAP[name] || getFallbackImageByType(type, name);
+}
+
+export function handleResourceImageError(event, resourceOrType, fallbackName = '') {
+  const img = event.currentTarget;
+  img.onerror = null;
+  const type = typeof resourceOrType === 'string' ? resourceOrType : resourceOrType?.type;
+  const name = fallbackName || (typeof resourceOrType === 'object' ? resourceOrType?.name || resourceOrType?.resourceName : '');
+  img.src = getFallbackImageByType(type, name);
+}

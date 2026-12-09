@@ -3,7 +3,8 @@ import { bookingApi, resourceApi } from '../api/client';
 import {
   LAB_REQUIREMENTS_MAP,
   DEFAULT_LAB_REQUIREMENTS,
-  RESOURCE_IMAGE_MAP,
+  getResourceImage,
+  handleResourceImageError,
   FEATURE_INFO
 } from '../constants/facilities';
 import {
@@ -225,7 +226,7 @@ export default function BookingModal({
     }
   };
 
-  const currentImageUrl = RESOURCE_IMAGE_MAP[currentResource.name];
+  const currentImageUrl = getResourceImage(currentResource);
 
   // Helper for feature icon
   const getFeatureIcon = (featName) => {
@@ -354,6 +355,7 @@ export default function BookingModal({
                   src={currentImageUrl}
                   alt={currentResource.name}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => handleResourceImageError(e, currentResource)}
                 />
               ) : (
                 <div

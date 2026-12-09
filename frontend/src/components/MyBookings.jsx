@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { bookingApi } from '../api/client';
-import { RESOURCE_IMAGE_MAP } from '../constants/facilities';
+import { getResourceImage, handleResourceImageError } from '../constants/facilities';
 import {
   Calendar,
   Clock,
@@ -279,7 +279,7 @@ export default function MyBookings({ onOpenAuthModal }) {
             const dateStr = b.startTime.split('T')[0];
             const startTimeStr = b.startTime.split('T')[1]?.substring(0, 5);
             const endTimeStr = b.endTime.split('T')[1]?.substring(0, 5);
-            const thumb = RESOURCE_IMAGE_MAP[b.resourceName];
+            const thumb = getResourceImage({ name: b.resourceName, type: b.resourceType });
             const isKebabOpen = mobileKebabId === b.id;
 
             return (
@@ -312,7 +312,12 @@ export default function MyBookings({ onOpenAuthModal }) {
                     }}
                   >
                     {thumb ? (
-                      <img src={thumb} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <img
+                        src={thumb}
+                        alt={b.resourceName || ''}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        onError={(e) => handleResourceImageError(e, b.resourceType, b.resourceName)}
+                      />
                     ) : (
                       <DoorClosed size={24} color="var(--primary)" />
                     )}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { bookingApi, resourceApi, approvalApi, reportApi } from '../api/client';
+import { getResourceImage, handleResourceImageError } from '../constants/facilities';
 import {
   Calendar,
   Clock,
@@ -459,32 +460,52 @@ export default function Dashboard({ onNavigate, onBookResource }) {
                   gap: '12px',
                 }}
               >
-                <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
                   <div
                     style={{
-                      fontSize: '14px',
-                      fontWeight: 600,
-                      color: 'var(--text-strong)',
-                      whiteSpace: 'nowrap',
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: '10px',
                       overflow: 'hidden',
-                      textOverflow: 'ellipsis',
+                      backgroundColor: 'var(--bg-subtle)',
+                      flexShrink: 0,
                     }}
                   >
-                    {item.name}
+                    <img
+                      src={getResourceImage(item)}
+                      alt={item.name}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      loading="lazy"
+                      onError={(e) => handleResourceImageError(e, item)}
+                    />
                   </div>
-                  <div
-                    style={{
-                      fontSize: '12px',
-                      color: 'var(--text-muted)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      marginTop: '2px',
-                    }}
-                  >
-                    <span>{item.type.replace('_', ' ')}</span>
-                    <span>•</span>
-                    <span>{item.capacity} Seats</span>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontSize: '14px',
+                        fontWeight: 600,
+                        color: 'var(--text-strong)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {item.name}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: '12px',
+                        color: 'var(--text-muted)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        marginTop: '2px',
+                      }}
+                    >
+                      <span>{item.type.replace('_', ' ')}</span>
+                      <span>•</span>
+                      <span>{item.capacity} Seats</span>
+                    </div>
                   </div>
                 </div>
 

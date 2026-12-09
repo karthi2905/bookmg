@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { resourceApi, bookingApi } from '../api/client';
-import { RESOURCE_IMAGE_MAP } from '../constants/facilities';
+import { getResourceImage, handleResourceImageError } from '../constants/facilities';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -308,7 +308,7 @@ export default function AvailabilityCalendar({ onQuickBook }) {
 
               {/* Sticky Column Headers for Resources */}
               {resources.map((r) => {
-                const img = RESOURCE_IMAGE_MAP[r.name];
+                const img = getResourceImage(r);
                 return (
                   <div
                     key={r.id}
@@ -341,7 +341,12 @@ export default function AvailabilityCalendar({ onQuickBook }) {
                       }}
                     >
                       {img ? (
-                        <img src={img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <img
+                          src={img}
+                          alt={r.name}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          onError={(e) => handleResourceImageError(e, r)}
+                        />
                       ) : (
                         <Building size={18} color="var(--primary)" />
                       )}

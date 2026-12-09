@@ -2,13 +2,13 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Users, Lock, Sparkles, ArrowRight, Tv, Video, Edit3, Wifi, Cpu, FlaskConical, DoorClosed } from 'lucide-react';
-import { RESOURCE_IMAGE_MAP } from '../../constants/facilities';
+import { getResourceImage, handleResourceImageError } from '../../constants/facilities';
 
 export default function SpaceCard({ space }) {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const imageUrl = RESOURCE_IMAGE_MAP[space.name] || space.image;
+  const imageUrl = getResourceImage(space);
   const isMostBooked = space.mostBooked !== undefined ? space.mostBooked : (space.capacity >= 8 || space.name.includes('Boardroom'));
 
   const handleBook = () => {
@@ -40,6 +40,7 @@ export default function SpaceCard({ space }) {
             alt={space.name}
             className="space-card-image"
             loading="lazy"
+            onError={(e) => handleResourceImageError(e, space)}
           />
         ) : (
           <div

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { resourceApi, bookingApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { RESOURCE_IMAGE_MAP } from '../constants/facilities';
+import { getResourceImage, handleResourceImageError } from '../constants/facilities';
 import FilterToolbar from './FilterToolbar';
 import {
   Users,
@@ -676,7 +676,7 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
           }}
         >
           {paginatedResources.map((item) => {
-            const imageUrl = RESOURCE_IMAGE_MAP[item.name];
+            const imageUrl = getResourceImage(item);
             const isMostBooked = item.capacity >= 8 || item.name.includes('Boardroom') || item.name.includes('Amphitheater') || item.name.includes('Auditorium');
             const isKebabOpen = activeKebabId === item.id;
 
@@ -712,6 +712,7 @@ export default function ResourceCatalog({ onBookResource, onNewResourceClick, is
                         display: 'block',
                       }}
                       loading="lazy"
+                      onError={(e) => handleResourceImageError(e, item)}
                     />
                   ) : (
                     <div
