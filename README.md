@@ -226,19 +226,49 @@ docker compose up --build -d
   - Option 14 in console menu to reload seed data from CSV on demand.
 - [x] **Unit Testing**: 6 tests in `Day9GenericsAndCsvRepositoryTest`.
 
+### JDBC & MySQL Database Integration (`bookmg-core`)
+- [x] **Pure JDBC Infrastructure (`com.bookmg.core.jdbc`)**:
+  - `DatabaseConfig` & `db.properties`: Resolves MySQL connection settings (`jdbc:mysql://localhost:3306/bookmg_core`) with overrides via `BOOKMG_DB_URL`, `BOOKMG_DB_USER`, `BOOKMG_DB_PASSWORD`, or `-Dbookmg.db.*` system properties.
+  - `ConnectionManager`: Explicit MySQL Connector/J driver loading, `DriverManager` connections, `executeInTransaction(...)` (`setAutoCommit(false)` / `commit()` / `rollback()`), and `DatabaseMetaData` inspection.
+  - `JdbcSchemaInitializer`: Executes DDL via `Statement` to create `users`, `resources`, and `bookings` tables with foreign keys, check constraints, and indexes.
+  - `DatabaseException`: Unchecked wrapper preserving `SQLException` `SQLState` and vendor error code.
+- [x] **JDBC DAOs & Relational SQL Queries (`com.bookmg.core.repository.jdbc`)**:
+  - `JdbcUserRepository`: `PreparedStatement` CRUD, email/department lookups, and transactional batch inserts (`addBatch()` / `executeBatch()`).
+  - `JdbcResourceRepository`: Polymorphic `MeetingRoom` / `Equipment` / `Resource` persistence, dynamic `LIKE` search, `SELECT DISTINCT` locations, and `NOT EXISTS` slot availability anti-join.
+  - `JdbcBookingRepository`: 3-table `INNER JOIN` hydration, SQL interval overlap check (`start_time < ? AND end_time > ?`), bulk series `UPDATE`, and `Savepoint` transactional batch persistence.
+  - `JdbcAnalyticsDao`: `GROUP BY` / `HAVING` / `TIMESTAMPDIFF` department utilization report, `LEFT JOIN` / `COALESCE` resource ranking, and `ResultSetMetaData` dynamic query inspector.
+- [x] **SQL Script & Tests**:
+  - Reference DDL & queries in [`bookmg-core/sql/bookmg_mysql_schema_and_queries.sql`](file:///d:/projects/BookMg/bookmg-core/sql/bookmg_mysql_schema_and_queries.sql).
+  - 6 JDBC integration tests in `JdbcRepositoryAndQueriesTest` (verified using H2 in MySQL compatibility mode).
+
 ---
 
-## 7. Running the Core Java Application (Days 4–9)
+## 7. Running the Core Java Application
 
 ```bash
-# Compile and run all 52 Core Java unit tests:
+# Compile and run all 58 Core Java & JDBC tests:
 mvn clean test -pl bookmg-core
 
-# Launch the interactive error-recovering console menu (Options 1–14):
+# Launch the interactive console menu in In-Memory mode (Options 0–15):
 mvn exec:java -pl bookmg-core
 
 # Or run the Windows batch script:
 .\run_core_menu.bat
 ```
+
+### Running `bookmg-core` with MySQL (JDBC Mode)
+
+1. **Ensure MySQL 8 is running** (default port `3306`). Optionally run [`bookmg-core/sql/bookmg_mysql_schema_and_queries.sql`](file:///d:/projects/BookMg/bookmg-core/sql/bookmg_mysql_schema_and_queries.sql) in MySQL Workbench / Shell, or let `JdbcSchemaInitializer` create the tables automatically on startup.
+2. **Configure credentials** in [`bookmg-core/src/main/resources/db.properties`](file:///d:/projects/BookMg/bookmg-core/src/main/resources/db.properties) (defaults: `user=root`, `password=root`) or via environment variables:
+   ```powershell
+   $env:BOOKMG_STORAGE = "mysql"
+   $env:BOOKMG_DB_URL = "jdbc:mysql://localhost:3306/bookmg_core?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&createDatabaseIfNotExist=true"
+   $env:BOOKMG_DB_USER = "root"
+   $env:BOOKMG_DB_PASSWORD = "your_mysql_password"
+   ```
+3. **Launch in JDBC mode** (and select **Option 15** in the menu to inspect `DatabaseMetaData` and run SQL analytics queries):
+   ```powershell
+   mvn exec:java -pl bookmg-core "-Dexec.args=--jdbc"
+   ```
 
 For in-depth architectural and concurrency details, please consult [CONCEPTS.md](file:///d:/projects/BookMg/CONCEPTS.md).
