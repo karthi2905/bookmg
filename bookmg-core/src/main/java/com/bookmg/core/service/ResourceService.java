@@ -6,7 +6,8 @@ import com.bookmg.core.model.Resource;
 import com.bookmg.core.model.ResourceType;
 import com.bookmg.core.model.Role;
 import com.bookmg.core.model.User;
-import com.bookmg.core.repository.InMemoryRepository;
+import com.bookmg.core.repository.CrudRepository;
+import com.bookmg.core.repository.jdbc.JdbcResourceRepository;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -16,9 +17,9 @@ import java.util.stream.Collectors;
  * and dynamic multi-criteria search filtering (FR3 & Day 7 requirement).
  */
 public class ResourceService {
-    private final InMemoryRepository<Resource> resourceRepository;
+    private final CrudRepository<Resource, String> resourceRepository;
 
-    public ResourceService(InMemoryRepository<Resource> resourceRepository) {
+    public ResourceService(CrudRepository<Resource, String> resourceRepository) {
         this.resourceRepository = resourceRepository;
     }
 
@@ -76,6 +77,9 @@ public class ResourceService {
      * Returns unique locations across the entire resource inventory using Set (Day 7).
      */
     public Set<String> getUniqueLocations() {
+        if (resourceRepository instanceof JdbcResourceRepository jdbcRepo) {
+            return jdbcRepo.findUniqueLocations();
+        }
         return resourceRepository.findAll().stream()
                 .map(Resource::getLocation)
                 .collect(Collectors.toCollection(TreeSet::new));
@@ -101,6 +105,9 @@ public class ResourceService {
      */
     public List<Resource> searchResources(ResourceType type, Integer minCapacity,
                                           String locationKeyword, Boolean restrictedOnly) {
+        if (resourceRepository instanceof JdbcResourceRepository jdbcRepo) {
+            return jdbcRepo.searchResources(type, minCapacity, locationKeyword, restrictedOnly);
+        }
         return resourceRepository.findAll().stream()
                 .filter(r -> type == null || r.getType() == type)
                 .filter(r -> minCapacity == null || r.getCapacity() >= minCapacity)

@@ -1,7 +1,8 @@
 package com.bookmg.core.service;
 
 import com.bookmg.core.model.User;
-import com.bookmg.core.repository.InMemoryRepository;
+import com.bookmg.core.repository.CrudRepository;
+import com.bookmg.core.repository.jdbc.JdbcUserRepository;
 
 import java.util.*;
 
@@ -10,11 +11,11 @@ import java.util.*;
  * and email uniqueness enforcement via Set (FR1 & Day 7 requirement).
  */
 public class UserService {
-    private final InMemoryRepository<User> userRepository;
+    private final CrudRepository<User, String> userRepository;
     private final Set<String> registeredEmails = new HashSet<>();
     private User activeUser;
 
-    public UserService(InMemoryRepository<User> userRepository) {
+    public UserService(CrudRepository<User, String> userRepository) {
         this.userRepository = userRepository;
         // Synchronize email set with existing repository entries
         for (User u : userRepository.findAll()) {
@@ -54,6 +55,9 @@ public class UserService {
 
     public Optional<User> getUserByEmail(String email) {
         if (email == null) return Optional.empty();
+        if (userRepository instanceof JdbcUserRepository jdbcRepo) {
+            return jdbcRepo.findByEmail(email);
+        }
         String target = email.trim().toLowerCase();
         return userRepository.findAll().stream()
                 .filter(u -> u.getEmail().trim().equalsIgnoreCase(target))

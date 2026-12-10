@@ -5,7 +5,7 @@ import com.bookmg.core.model.Booking;
 import com.bookmg.core.model.BookingStatus;
 import com.bookmg.core.model.Manager;
 import com.bookmg.core.model.User;
-import com.bookmg.core.repository.InMemoryRepository;
+import com.bookmg.core.repository.CrudRepository;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -14,9 +14,9 @@ import java.util.stream.Collectors;
  * Service managing review, approval, and rejection of restricted resource bookings.
  */
 public class ApprovalService {
-    private final InMemoryRepository<Booking> bookingRepository;
+    private final CrudRepository<Booking, String> bookingRepository;
 
-    public ApprovalService(InMemoryRepository<Booking> bookingRepository) {
+    public ApprovalService(CrudRepository<Booking, String> bookingRepository) {
         this.bookingRepository = bookingRepository;
     }
 

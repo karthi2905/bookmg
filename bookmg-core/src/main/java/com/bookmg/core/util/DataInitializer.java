@@ -1,15 +1,15 @@
 package com.bookmg.core.util;
 
 import com.bookmg.core.model.*;
-import com.bookmg.core.repository.InMemoryRepository;
+import com.bookmg.core.repository.CrudRepository;
 
 /**
  * Utility responsible for bootstrapping default enterprise users, rooms, and equipment.
  */
 public class DataInitializer {
 
-    public static void initialize(InMemoryRepository<User> userRepo,
-                                  InMemoryRepository<Resource> resourceRepo) {
+    public static void initialize(CrudRepository<User, String> userRepo,
+                                  CrudRepository<Resource, String> resourceRepo) {
         // Reset counters to maintain predictable seed IDs
         User.resetCounter(1000);
         Resource.resetCounter(1000);

@@ -5,7 +5,8 @@ import com.bookmg.core.exception.InvalidBookingException;
 import com.bookmg.core.exception.ResourceNotFoundException;
 import com.bookmg.core.exception.UnauthorizedBookingException;
 import com.bookmg.core.model.*;
-import com.bookmg.core.repository.InMemoryRepository;
+import com.bookmg.core.repository.CrudRepository;
+import com.bookmg.core.repository.jdbc.JdbcBookingRepository;
 import com.bookmg.core.strategy.ApprovalPolicyEngine;
 import com.bookmg.core.strategy.ApprovalStrategy;
 import com.bookmg.core.strategy.RecurrenceStrategy;
@@ -31,14 +32,14 @@ public class BookingService {
     public static final int MAX_ADVANCE_DAYS = 90;
     public static final int MIN_DURATION_MINUTES = 15;
 
-    private final InMemoryRepository<Booking> bookingRepository;
+    private final CrudRepository<Booking, String> bookingRepository;
     private final ResourceService resourceService;
     private final UserService userService;
 
     // Day 7: Queue for waitlisted booking requests when rooms are fully booked
     private final Queue<Booking> waitlistQueue = new ArrayDeque<>();
 
-    public BookingService(InMemoryRepository<Booking> bookingRepository,
+    public BookingService(CrudRepository<Booking, String> bookingRepository,
                           ResourceService resourceService,
                           UserService userService) {
         this.bookingRepository = bookingRepository;
@@ -152,8 +153,13 @@ public class BookingService {
                     LocalDateTime.now());
             b.setRecurrenceGroupId(recurrenceGroupId);
             b.setStatus(approvalStrategy.evaluateApproval(b, user, resource));
-            bookingRepository.save(b);
             series.add(b);
+        }
+
+        if (bookingRepository instanceof JdbcBookingRepository jdbcRepo) {
+            jdbcRepo.saveSeriesAtomically(series);
+        } else {
+            series.forEach(bookingRepository::save);
         }
 
         return series;
@@ -293,11 +299,13 @@ public class BookingService {
     public void enforceBusinessRule1(Resource resource, LocalDate date, LocalTime startTime, LocalTime endTime)
             throws BookingConflictException {
 
-        List<Booking> existingBookings = bookingRepository.findAll().stream()
-                .filter(b -> b.getStatus().isActive())
-                .filter(b -> b.getResource().getId().equalsIgnoreCase(resource.getId()))
-                .filter(b -> b.getDate().equals(date))
-                .toList();
+        List<Booking> existingBookings = (bookingRepository instanceof JdbcBookingRepository jdbcRepo)
+                ? jdbcRepo.findConflictingBookings(resource.getId(), date, startTime, endTime)
+                : bookingRepository.findAll().stream()
+                    .filter(b -> b.getStatus().isActive())
+                    .filter(b -> b.getResource().getId().equalsIgnoreCase(resource.getId()))
+                    .filter(b -> b.getDate().equals(date))
+                    .toList();
 
         for (Booking existing : existingBookings) {
             if (existing.overlaps(date, startTime, endTime)) {
@@ -366,6 +374,9 @@ public class BookingService {
     }
 
     public List<Booking> getBookingsForResource(String resourceId, LocalDate date) {
+        if (bookingRepository instanceof JdbcBookingRepository jdbcRepo) {
+            return jdbcRepo.findByResourceAndDate(resourceId, date);
+        }
         return bookingRepository.findAll().stream()
                 .filter(b -> b.getResource().getId().equalsIgnoreCase(resourceId) && b.getDate().equals(date))
                 .sorted()
@@ -373,6 +384,9 @@ public class BookingService {
     }
 
     public List<Booking> getBookingsForUser(String userId) {
+        if (bookingRepository instanceof JdbcBookingRepository jdbcRepo) {
+            return jdbcRepo.findByUserId(userId);
+        }
         return bookingRepository.findAll().stream()
                 .filter(b -> b.getUser().getId().equalsIgnoreCase(userId))
                 .sorted()

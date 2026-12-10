@@ -5,7 +5,9 @@ import com.bookmg.core.exception.CsvParseException;
 import com.bookmg.core.exception.InvalidBookingException;
 import com.bookmg.core.exception.ResourceNotFoundException;
 import com.bookmg.core.exception.UnauthorizedBookingException;
+import com.bookmg.core.jdbc.ConnectionManager;
 import com.bookmg.core.model.*;
+import com.bookmg.core.repository.jdbc.JdbcAnalyticsDao;
 import com.bookmg.core.service.*;
 import com.bookmg.core.strategy.DailyRecurrenceStrategy;
 import com.bookmg.core.strategy.RecurrenceStrategy;
@@ -43,6 +45,8 @@ public class ConsoleMenu {
     private final ApprovalService approvalService;
     private final CsvDataService csvDataService;
     private final Scanner scanner;
+    private final ConnectionManager connectionManager;
+    private final JdbcAnalyticsDao analyticsDao;
     private boolean running = true;
 
     public ConsoleMenu(BookingService bookingService,
@@ -50,7 +54,7 @@ public class ConsoleMenu {
                        UserService userService,
                        ApprovalService approvalService,
                        Scanner scanner) {
-        this(bookingService, resourceService, userService, approvalService, new CsvDataService(), scanner);
+        this(bookingService, resourceService, userService, approvalService, new CsvDataService(), scanner, null, null);
     }
 
     public ConsoleMenu(BookingService bookingService,
@@ -59,12 +63,25 @@ public class ConsoleMenu {
                        ApprovalService approvalService,
                        CsvDataService csvDataService,
                        Scanner scanner) {
+        this(bookingService, resourceService, userService, approvalService, csvDataService, scanner, null, null);
+    }
+
+    public ConsoleMenu(BookingService bookingService,
+                       ResourceService resourceService,
+                       UserService userService,
+                       ApprovalService approvalService,
+                       CsvDataService csvDataService,
+                       Scanner scanner,
+                       ConnectionManager connectionManager,
+                       JdbcAnalyticsDao analyticsDao) {
         this.bookingService = bookingService;
         this.resourceService = resourceService;
         this.userService = userService;
         this.approvalService = approvalService;
         this.csvDataService = (csvDataService != null) ? csvDataService : new CsvDataService();
         this.scanner = (scanner != null) ? scanner : new Scanner(System.in);
+        this.connectionManager = connectionManager;
+        this.analyticsDao = analyticsDao;
 
         // Set default active user if not already set
         if (userService.getActiveUser() == null) {
@@ -83,14 +100,14 @@ public class ConsoleMenu {
         while (running) {
             printMenuHeader();
             try {
-                System.out.print("Select an option (0-14): ");
+                System.out.print("Select an option (0-15): ");
                 String input = scanner.nextLine().trim();
                 if (input.isEmpty()) continue;
 
                 int choice = Integer.parseInt(input);
                 processChoice(choice);
             } catch (NumberFormatException e) {
-                printError("INPUT PARSING ERROR", "Please enter a valid numeric menu option (0-14).");
+                printError("INPUT PARSING ERROR", "Please enter a valid numeric menu option (0-15).");
                 printRecoveryNotice();
             } catch (BookingConflictException e) {
                 printError("BOOKING CONFLICT DETECTED (RULE 1)", e.getMessage());
@@ -145,6 +162,7 @@ public class ConsoleMenu {
         System.out.println(" 12. Cancel Recurring Reservation Series in Bulk (FR5)");
         System.out.println(" 13. View & Manage Waitlist Queue (FIFO Processing) (FR7)");
         System.out.println(" 14. Reload Seed Data from CSV Files (Try-with-Resources) (Day 9)");
+        System.out.println(" 15. JDBC & MySQL SQL Analytics / Metadata Inspector");
         System.out.println("  0. Exit System");
         System.out.println("--------------------------------------------------------------------------------");
     }
@@ -165,12 +183,13 @@ public class ConsoleMenu {
             case 12 -> handleCancelRecurringSeries();
             case 13 -> handleViewWaitlist();
             case 14 -> handleReloadFromCsv();
+            case 15 -> handleJdbcSqlAnalytics();
             case 0 -> {
                 System.out.println("Terminating session...");
                 this.running = false;
             }
             default -> {
-                printError("UNKNOWN OPTION", "Menu option " + choice + " is not recognized. Please choose between 0 and 14.");
+                printError("UNKNOWN OPTION", "Menu option " + choice + " is not recognized. Please choose between 0 and 15.");
                 printRecoveryNotice();
             }
         }
@@ -495,6 +514,30 @@ public class ConsoleMenu {
         } catch (CsvParseException e) {
             printError("CSV PARSING ERROR AT LINE " + e.getLineNumber(), e.getMessage());
         }
+    }
+
+    private void handleJdbcSqlAnalytics() {
+        System.out.println("\n[JDBC / MYSQL] Database Metadata & SQL Analytics Queries:");
+        if (connectionManager == null || analyticsDao == null) {
+            System.out.println("  Currently running in In-Memory mode.");
+            System.out.println("  Start with '--jdbc' (or set BOOKMG_STORAGE=mysql) to connect to MySQL.");
+            System.out.println("  Reference SQL scripts are located in: bookmg-core/sql/bookmg_mysql_schema_and_queries.sql");
+            return;
+        }
+
+        System.out.println("\n--- DatabaseMetaData ---");
+        connectionManager.getDatabaseMetadataSummary()
+                .forEach((k, v) -> System.out.printf("  %-22s : %s%n", k, v));
+
+        System.out.println("\n--- SQL Department Utilization (INNER JOIN + GROUP BY + TIMESTAMPDIFF) ---");
+        analyticsDao.getDepartmentUtilizationReport().forEach(r ->
+                System.out.printf("  %-15s | Total: %d | Confirmed: %d | Pending: %d | Hours: %.2f%n",
+                        r.department(), r.totalBookings(), r.confirmedCount(), r.pendingCount(), r.totalHoursBooked()));
+
+        System.out.println("\n--- SQL Resource Ranking (LEFT JOIN + COALESCE) ---");
+        analyticsDao.getResourceUtilizationRanking().forEach(r ->
+                System.out.printf("  [%s] %-28s | Bookings: %d | Hours: %.2f%n",
+                        r.resourceId(), r.resourceName(), r.bookingCount(), r.totalHoursBooked()));
     }
 
     // =========================================================================
