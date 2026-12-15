@@ -7,8 +7,8 @@ import java.sql.*;
 import java.util.*;
 
 /**
- * Analytical & metadata DAO showcasing SQL aggregate queries
- * ({@code GROUP BY}, {@code HAVING}, {@code LEFT JOIN}, {@code COALESCE}, {@code TIMESTAMPDIFF})
+ * Analytical & metadata DAO showcasing PostgreSQL aggregate queries
+ * ({@code GROUP BY}, {@code HAVING}, {@code LEFT JOIN}, {@code COALESCE}, {@code EXTRACT(EPOCH FROM ...)})
  * and {@link ResultSetMetaData} dynamic column inspection.
  */
 public class JdbcAnalyticsDao {
@@ -40,7 +40,7 @@ public class JdbcAnalyticsDao {
 
     /**
      * Aggregates active bookings by user department using {@code INNER JOIN}, {@code GROUP BY},
-     * conditional {@code SUM(CASE WHEN ...)}, and {@code TIMESTAMPDIFF}.
+     * conditional {@code SUM(CASE WHEN ...)}, and {@code EXTRACT(EPOCH FROM ...)}.
      */
     public List<DepartmentReportRow> getDepartmentUtilizationReport() {
         String sql = """
@@ -48,7 +48,7 @@ public class JdbcAnalyticsDao {
                        COUNT(b.id) AS total_bookings,
                        SUM(CASE WHEN b.status = 'CONFIRMED' THEN 1 ELSE 0 END) AS confirmed_count,
                        SUM(CASE WHEN b.status = 'PENDING_APPROVAL' THEN 1 ELSE 0 END) AS pending_count,
-                       ROUND(SUM(TIMESTAMPDIFF(MINUTE, b.start_time, b.end_time)) / 60.0, 2) AS total_hours
+                       ROUND(CAST(SUM(EXTRACT(EPOCH FROM (b.end_time - b.start_time)) / 3600.0) AS NUMERIC), 2) AS total_hours
                 FROM bookings b
                 INNER JOIN users u ON b.user_id = u.id
                 WHERE b.status IN ('CONFIRMED', 'PENDING_APPROVAL')
@@ -84,7 +84,7 @@ public class JdbcAnalyticsDao {
                        r.name,
                        r.type,
                        COUNT(b.id) AS booking_count,
-                       COALESCE(ROUND(SUM(TIMESTAMPDIFF(MINUTE, b.start_time, b.end_time)) / 60.0, 2), 0.0) AS total_hours
+                       COALESCE(ROUND(CAST(SUM(EXTRACT(EPOCH FROM (b.end_time - b.start_time)) / 3600.0) AS NUMERIC), 2), 0.00) AS total_hours
                 FROM resources r
                 LEFT JOIN bookings b
                        ON b.resource_id = r.id

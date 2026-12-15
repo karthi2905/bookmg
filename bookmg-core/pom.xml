@@ -17,10 +17,10 @@
     <description>Core Java Object-Oriented Domain Models, Hierarchy, Strategy Pattern, Exception Handling and Resilient Menu</description>
 
     <dependencies>
-        <!-- MySQL JDBC Driver (Connector/J) -->
+        <!-- PostgreSQL JDBC Driver -->
         <dependency>
-            <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
         </dependency>
 
         <!-- Pure Core Java - JUnit 5 for Unit & Business Rule Testing -->
@@ -31,10 +31,22 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- H2 in MySQL compatibility mode for offline JDBC unit/integration tests -->
+        <!-- H2 in PostgreSQL compatibility mode for offline JDBC unit/integration tests -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Testcontainers PostgreSQL for Docker-backed JDBC integration tests -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

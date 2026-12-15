@@ -7,7 +7,7 @@ import java.sql.Statement;
 /**
  * Executes DDL statements via JDBC {@link Statement} to initialize
  * the {@code users}, {@code resources}, and {@code bookings} tables
- * in MySQL (or MySQL-compatible test databases).
+ * in PostgreSQL (or PostgreSQL-compatible test databases).
  */
 public class JdbcSchemaInitializer {
     private static final String CREATE_USERS_TABLE = """
@@ -60,12 +60,16 @@ public class JdbcSchemaInitializer {
                 updated_at          TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 CONSTRAINT fk_booking_user     FOREIGN KEY (user_id)     REFERENCES users(id)     ON DELETE CASCADE,
                 CONSTRAINT fk_booking_resource FOREIGN KEY (resource_id) REFERENCES resources(id) ON DELETE CASCADE,
-                CONSTRAINT chk_booking_time    CHECK (start_time < end_time),
-                INDEX idx_bookings_resource_date (resource_id, booking_date, status),
-                INDEX idx_bookings_user_date     (user_id, booking_date),
-                INDEX idx_bookings_recurrence    (recurrence_group_id)
+                CONSTRAINT chk_booking_time    CHECK (start_time < end_time)
             )
             """;
+
+    private static final String CREATE_INDEX_RESOURCE_DATE =
+            "CREATE INDEX IF NOT EXISTS idx_bookings_resource_date ON bookings (resource_id, booking_date, status)";
+    private static final String CREATE_INDEX_USER_DATE =
+            "CREATE INDEX IF NOT EXISTS idx_bookings_user_date ON bookings (user_id, booking_date)";
+    private static final String CREATE_INDEX_RECURRENCE =
+            "CREATE INDEX IF NOT EXISTS idx_bookings_recurrence ON bookings (recurrence_group_id)";
 
     private final ConnectionManager connectionManager;
 
@@ -82,8 +86,11 @@ public class JdbcSchemaInitializer {
             stmt.execute(CREATE_USERS_TABLE);
             stmt.execute(CREATE_RESOURCES_TABLE);
             stmt.execute(CREATE_BOOKINGS_TABLE);
+            stmt.execute(CREATE_INDEX_RESOURCE_DATE);
+            stmt.execute(CREATE_INDEX_USER_DATE);
+            stmt.execute(CREATE_INDEX_RECURRENCE);
         } catch (SQLException e) {
-            throw new DatabaseException("Failed to initialize BookMg JDBC schema", e);
+            throw new DatabaseException("Failed to initialize BookMg PostgreSQL JDBC schema", e);
         }
     }
 }

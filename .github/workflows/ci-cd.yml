@@ -1,0 +1,246 @@
+name: BookMg CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  JAVA_VERSION: '17'
+  NODE_VERSION: '20'
+  REGISTRY: ghcr.io
+
+jobs:
+  backend-ci:
+    name: Backend Build, Tests & JaCoCo Coverage
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+
+      - name: Initialize PostgreSQL databases
+        env:
+          PGPASSWORD: ci_postgres_password
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          psql -h localhost -U postgres -d postgres -f init-db.sql
+
+      - name: Run Maven verify (Unit, Integration & JaCoCo)
+        run: mvn -B clean verify
+
+      - name: Verify bookmg-core against live PostgreSQL
+        env:
+          BOOKMG_DB_URL: jdbc:postgresql://localhost:5432/bookmg_core
+          BOOKMG_DB_USER: postgres
+          BOOKMG_DB_PASSWORD: ci_postgres_password
+        run: |
+          printf "15\n1\n0\n" | mvn -B exec:java -pl bookmg-core "-Dexec.args=--jdbc"
+
+      - name: Upload test & JaCoCo coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: |
+            **/target/surefire-reports/
+            **/target/site/jacoco/
+
+  frontend-ci:
+    name: Frontend Lint, Vitest & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run oxlint
+        run: npm run lint
+
+      - name: Run Vitest unit tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+  e2e-docker-smoke:
+    name: Full-Stack Docker Compose & Playwright E2E
+    runs-on: ubuntu-latest
+    needs: [ backend-ci, frontend-ci ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+
+      - name: Package backend JARs
+        run: mvn -B clean package -DskipTests
+
+      - name: Boot Docker Compose stack
+        run: docker compose up -d --build
+
+      - name: Wait for all services to become healthy
+        run: |
+          for port in 8081 8082 8083 8080; do
+            echo "Waiting for service on port $port..."
+            for i in $(seq 1 30); do
+              if curl -fsS "http://localhost:$port/actuator/health" > /dev/null; then
+                echo "Port $port is healthy!"
+                break
+              fi
+              sleep 3
+            done
+          done
+          curl -fsS "http://localhost:5173" > /dev/null
+
+      - name: Set up Node ${{ env.NODE_VERSION }} for Playwright
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install Playwright & run E2E suite
+        working-directory: e2e
+        env:
+          E2E_BASE_URL: http://localhost:5173
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+
+      - name: Tear down Docker Compose
+        if: always()
+        run: docker compose down -v
+
+  publish-images:
+    name: Build & Push Docker Images to GHCR
+    runs-on: ubuntu-latest
+    needs: [ e2e-docker-smoke ]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+
+      - name: Package backend JARs
+        run: mvn -B clean package -DskipTests
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push service images
+        env:
+          OWNER_LOWER: ${{ github.repository_owner }}
+        run: |
+          OWNER=$(echo "$OWNER_LOWER" | tr '[:upper:]' '[:lower:]')
+          SHA_TAG=${GITHUB_SHA::7}
+
+          for svc in api-gateway auth-service resource-service booking-service frontend; do
+            IMAGE="$REGISTRY/$OWNER/bookmg-$svc"
+            docker build -t "$IMAGE:latest" -t "$IMAGE:$SHA_TAG" "./$svc"
+            docker push "$IMAGE:latest"
+            docker push "$IMAGE:$SHA_TAG"
+          done
+
+  deploy-vps:
+    name: Deploy to Docker Compose VPS
+    runs-on: ubuntu-latest
+    needs: [ publish-images ]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Copy production Compose & DB init script to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || '22' }}
+          source: "docker-compose.prod.yml,init-db.sql"
+          target: ${{ vars.VPS_APP_DIR || '/opt/bookmg' }}
+
+      - name: Deploy via SSH & docker-compose.prod.yml
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || '22' }}
+          script: |
+            cd ${{ vars.VPS_APP_DIR || '/opt/bookmg' }}
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            docker image prune -f
+            for i in $(seq 1 20); do
+              if curl -fsS http://localhost:${{ vars.APP_PORT || '80' }}/api/v1/resources > /dev/null; then
+                echo "Live deployment verified!"
+                exit 0
+              fi
+              sleep 3
+            done
+            echo "Deployment health check failed" && exit 1

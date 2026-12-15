@@ -24,14 +24,14 @@ import java.util.Scanner;
 
 /**
  * Main application entry point for the BookMg Core Java application.
- * Bootstraps either In-Memory collections or MySQL JDBC DAOs (via {@code --jdbc}
- * or {@code BOOKMG_STORAGE=mysql}), seeds enterprise data, and starts the console menu.
+ * Bootstraps either In-Memory collections or PostgreSQL JDBC DAOs (via {@code --jdbc}
+ * or {@code BOOKMG_STORAGE=postgres}), seeds enterprise data, and starts the console menu.
  */
 public class BookMgApplication {
 
     public static void main(String[] args) {
         boolean useJdbc = Arrays.stream(args).anyMatch(a -> "--jdbc".equalsIgnoreCase(a))
-                || "mysql".equalsIgnoreCase(System.getenv("BOOKMG_STORAGE"));
+                || "postgres".equalsIgnoreCase(System.getenv("BOOKMG_STORAGE"));
 
         CrudRepository<User, String> userRepo;
         CrudRepository<Resource, String> resourceRepo;
@@ -40,7 +40,7 @@ public class BookMgApplication {
         JdbcAnalyticsDao analyticsDao = null;
 
         if (useJdbc) {
-            System.out.println("[BOOT] Initializing MySQL JDBC persistence layer...");
+            System.out.println("[BOOT] Initializing PostgreSQL JDBC persistence layer...");
             connectionManager = ConnectionManager.withDefaultConfig();
             new JdbcSchemaInitializer(connectionManager).initializeSchema();
 
@@ -51,7 +51,7 @@ public class BookMgApplication {
 
             if (userRepo.count() == 0 && resourceRepo.count() == 0) {
                 DataInitializer.initialize(userRepo, resourceRepo);
-                System.out.println("[BOOT] Seeded initial users and resources into MySQL.");
+                System.out.println("[BOOT] Seeded initial users and resources into PostgreSQL.");
             }
         } else {
             userRepo = new InMemoryRepository<>();

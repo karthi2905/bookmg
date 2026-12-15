@@ -226,24 +226,24 @@ docker compose up --build -d
   - Option 14 in console menu to reload seed data from CSV on demand.
 - [x] **Unit Testing**: 6 tests in `Day9GenericsAndCsvRepositoryTest`.
 
-### JDBC & MySQL Database Integration (`bookmg-core`)
+### JDBC & PostgreSQL Database Integration (`bookmg-core`)
 - [x] **Pure JDBC Infrastructure (`com.bookmg.core.jdbc`)**:
-  - `DatabaseConfig` & `db.properties`: Resolves MySQL connection settings (`jdbc:mysql://localhost:3306/bookmg_core`) with overrides via `BOOKMG_DB_URL`, `BOOKMG_DB_USER`, `BOOKMG_DB_PASSWORD`, or `-Dbookmg.db.*` system properties.
-  - `ConnectionManager`: Explicit MySQL Connector/J driver loading, `DriverManager` connections, `executeInTransaction(...)` (`setAutoCommit(false)` / `commit()` / `rollback()`), and `DatabaseMetaData` inspection.
+  - `DatabaseConfig` & `db.properties`: Resolves PostgreSQL connection settings (`jdbc:postgresql://localhost:5432/bookmg_core`) with overrides via `BOOKMG_DB_URL`, `BOOKMG_DB_USER`, `BOOKMG_DB_PASSWORD`, or `-Dbookmg.db.*` system properties.
+  - `ConnectionManager`: Explicit PostgreSQL JDBC driver (`org.postgresql.Driver`) loading, `DriverManager` connections, `executeInTransaction(...)` (`setAutoCommit(false)` / `commit()` / `rollback()`), and `DatabaseMetaData` inspection.
   - `JdbcSchemaInitializer`: Executes DDL via `Statement` to create `users`, `resources`, and `bookings` tables with foreign keys, check constraints, and indexes.
   - `DatabaseException`: Unchecked wrapper preserving `SQLException` `SQLState` and vendor error code.
 - [x] **JDBC DAOs & Relational SQL Queries (`com.bookmg.core.repository.jdbc`)**:
   - `JdbcUserRepository`: `PreparedStatement` CRUD, email/department lookups, and transactional batch inserts (`addBatch()` / `executeBatch()`).
   - `JdbcResourceRepository`: Polymorphic `MeetingRoom` / `Equipment` / `Resource` persistence, dynamic `LIKE` search, `SELECT DISTINCT` locations, and `NOT EXISTS` slot availability anti-join.
   - `JdbcBookingRepository`: 3-table `INNER JOIN` hydration, SQL interval overlap check (`start_time < ? AND end_time > ?`), bulk series `UPDATE`, and `Savepoint` transactional batch persistence.
-  - `JdbcAnalyticsDao`: `GROUP BY` / `HAVING` / `TIMESTAMPDIFF` department utilization report, `LEFT JOIN` / `COALESCE` resource ranking, and `ResultSetMetaData` dynamic query inspector.
+  - `JdbcAnalyticsDao`: `GROUP BY` / `HAVING` / `EXTRACT(EPOCH FROM ...)` department utilization report, `LEFT JOIN` / `COALESCE` resource ranking, and `ResultSetMetaData` dynamic query inspector.
 - [x] **SQL Script & Tests**:
-  - Reference DDL & queries in [`bookmg-core/sql/bookmg_mysql_schema_and_queries.sql`](file:///d:/projects/BookMg/bookmg-core/sql/bookmg_mysql_schema_and_queries.sql).
-  - 6 JDBC integration tests in `JdbcRepositoryAndQueriesTest` (verified using H2 in MySQL compatibility mode).
+  - Reference DDL & queries in [`bookmg-core/sql/bookmg_postgres_schema_and_queries.sql`](file:///d:/projects/BookMg/bookmg-core/sql/bookmg_postgres_schema_and_queries.sql).
+  - 6 JDBC integration tests in `JdbcRepositoryAndQueriesTest` (verified using H2 in PostgreSQL compatibility mode, plus live PostgreSQL 19 verification).
 
 ---
 
-## 7. Running the Core Java Application
+## 7. Running the Core Java Application & PostgreSQL
 
 ```bash
 # Compile and run all 58 Core Java & JDBC tests:
@@ -256,19 +256,41 @@ mvn exec:java -pl bookmg-core
 .\run_core_menu.bat
 ```
 
-### Running `bookmg-core` with MySQL (JDBC Mode)
+### Running `bookmg-core` & Microservices with Local PostgreSQL
 
-1. **Ensure MySQL 8 is running** (default port `3306`). Optionally run [`bookmg-core/sql/bookmg_mysql_schema_and_queries.sql`](file:///d:/projects/BookMg/bookmg-core/sql/bookmg_mysql_schema_and_queries.sql) in MySQL Workbench / Shell, or let `JdbcSchemaInitializer` create the tables automatically on startup.
-2. **Configure credentials** in [`bookmg-core/src/main/resources/db.properties`](file:///d:/projects/BookMg/bookmg-core/src/main/resources/db.properties) (defaults: `user=root`, `password=root`) or via environment variables:
+1. **Start PostgreSQL** on port `5432` (databases: `bookmg_core`, `auth_db`, `resource_db`, `booking_db`, user `postgres`, password `postgres`):
    ```powershell
-   $env:BOOKMG_STORAGE = "mysql"
-   $env:BOOKMG_DB_URL = "jdbc:mysql://localhost:3306/bookmg_core?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&createDatabaseIfNotExist=true"
-   $env:BOOKMG_DB_USER = "root"
-   $env:BOOKMG_DB_PASSWORD = "your_mysql_password"
+   postgres -D "$env:USERPROFILE\scoop\apps\postgresql\current\data"
    ```
-3. **Launch in JDBC mode** (and select **Option 15** in the menu to inspect `DatabaseMetaData` and run SQL analytics queries):
+2. **Initialize / query `bookmg_core`** (optional manual script: [`bookmg-core/sql/bookmg_postgres_schema_and_queries.sql`](file:///d:/projects/BookMg/bookmg-core/sql/bookmg_postgres_schema_and_queries.sql); `JdbcSchemaInitializer` also creates tables automatically on startup).
+3. **Configure credentials** in [`bookmg-core/src/main/resources/db.properties`](file:///d:/projects/BookMg/bookmg-core/src/main/resources/db.properties) (defaults: `user=postgres`, `password=postgres`) or via environment variables:
+   ```powershell
+   $env:BOOKMG_STORAGE = "postgres"
+   $env:BOOKMG_DB_URL = "jdbc:postgresql://localhost:5432/bookmg_core"
+   $env:BOOKMG_DB_USER = "postgres"
+   $env:BOOKMG_DB_PASSWORD = "postgres"
+   ```
+4. **Launch `bookmg-core` in JDBC mode** (select **Option 15** in the menu to inspect `DatabaseMetaData` and run SQL analytics queries):
    ```powershell
    mvn exec:java -pl bookmg-core "-Dexec.args=--jdbc"
    ```
+5. **Run the Spring Boot microservices with PostgreSQL** (`auth_db`, `resource_db`, `booking_db` configured in each service's `application-postgres.yml`):
+   ```powershell
+   $env:SPRING_PROFILES_ACTIVE = "postgres"
+   mvn spring-boot:run -pl auth-service
+   mvn spring-boot:run -pl resource-service
+   mvn spring-boot:run -pl booking-service
+   mvn spring-boot:run -pl api-gateway
+   ```
+
+---
+
+## 8. CI/CD, Testing & Online Docker Compose Deployment
+
+- **Backend Tests + Coverage**: `mvn test jacoco:report` (unit/integration tests + `@Testcontainers(disabledWithoutDocker = true)` PostgreSQL integration tests in `BookMgCorePostgresContainerTest`, `AuthPostgresContainerTest`, and `BookingPostgresContainerTest`).
+- **Frontend Tests**: `cd frontend && npm run lint && npm test && npm run build` (Vitest + React Testing Library).
+- **Playwright E2E Suite**: `cd e2e && npm install && npm run test:e2e`.
+- **GitHub Actions Pipeline**: [`.github/workflows/ci-cd.yml`](file:///d:/projects/BookMg/.github/workflows/ci-cd.yml) runs `backend-ci`, `frontend-ci`, `e2e-docker-smoke`, publishes all 5 images to `ghcr.io`, and auto-deploys via [`docker-compose.prod.yml`](file:///d:/projects/BookMg/docker-compose.prod.yml) when `vars.DEPLOY_ENABLED == 'true'`.
+- **Server Setup**: Copy [`.env.example`](file:///d:/projects/BookMg/.env.example) to `/opt/bookmg/.env` on your Docker host with a strong `POSTGRES_PASSWORD` and `JWT_SECRET`, and keep `CORS_ALLOWED_ORIGINS=*` for any platform-generated URL.
 
 For in-depth architectural and concurrency details, please consult [CONCEPTS.md](file:///d:/projects/BookMg/CONCEPTS.md).

@@ -10,11 +10,10 @@ import java.util.Properties;
  * {@code BOOKMG_DB_USER}, {@code BOOKMG_DB_PASSWORD}) or JVM system properties.
  */
 public final class DatabaseConfig {
-    private static final String DEFAULT_URL =
-            "jdbc:mysql://localhost:3306/bookmg_core?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&createDatabaseIfNotExist=true";
-    private static final String DEFAULT_USER = "root";
-    private static final String DEFAULT_PASSWORD = "root";
-    private static final String DEFAULT_DRIVER = "com.mysql.cj.jdbc.Driver";
+    private static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/bookmg_core";
+    private static final String DEFAULT_USER = "postgres";
+    private static final String DEFAULT_PASSWORD = "postgres";
+    private static final String DEFAULT_DRIVER = "org.postgresql.Driver";
 
     private final String url;
     private final String user;
@@ -35,7 +34,7 @@ public final class DatabaseConfig {
 
     /**
      * Resolves configuration using precedence:
-     * System Property -> Environment Variable -> db.properties -> MySQL defaults.
+     * System Property -> Environment Variable -> db.properties -> PostgreSQL defaults.
      */
     public static DatabaseConfig loadDefault() {
         Properties props = new Properties();

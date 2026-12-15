@@ -162,7 +162,7 @@ public class ConsoleMenu {
         System.out.println(" 12. Cancel Recurring Reservation Series in Bulk (FR5)");
         System.out.println(" 13. View & Manage Waitlist Queue (FIFO Processing) (FR7)");
         System.out.println(" 14. Reload Seed Data from CSV Files (Try-with-Resources) (Day 9)");
-        System.out.println(" 15. JDBC & MySQL SQL Analytics / Metadata Inspector");
+        System.out.println(" 15. JDBC & PostgreSQL SQL Analytics / Metadata Inspector");
         System.out.println("  0. Exit System");
         System.out.println("--------------------------------------------------------------------------------");
     }
@@ -517,11 +517,11 @@ public class ConsoleMenu {
     }
 
     private void handleJdbcSqlAnalytics() {
-        System.out.println("\n[JDBC / MYSQL] Database Metadata & SQL Analytics Queries:");
+        System.out.println("\n[JDBC / POSTGRESQL] Database Metadata & SQL Analytics Queries:");
         if (connectionManager == null || analyticsDao == null) {
             System.out.println("  Currently running in In-Memory mode.");
-            System.out.println("  Start with '--jdbc' (or set BOOKMG_STORAGE=mysql) to connect to MySQL.");
-            System.out.println("  Reference SQL scripts are located in: bookmg-core/sql/bookmg_mysql_schema_and_queries.sql");
+            System.out.println("  Start with '--jdbc' (or set BOOKMG_STORAGE=postgres) to connect to PostgreSQL.");
+            System.out.println("  Reference SQL scripts are located in: bookmg-core/sql/bookmg_postgres_schema_and_queries.sql");
             return;
         }
 
@@ -529,7 +529,7 @@ public class ConsoleMenu {
         connectionManager.getDatabaseMetadataSummary()
                 .forEach((k, v) -> System.out.printf("  %-22s : %s%n", k, v));
 
-        System.out.println("\n--- SQL Department Utilization (INNER JOIN + GROUP BY + TIMESTAMPDIFF) ---");
+        System.out.println("\n--- SQL Department Utilization (INNER JOIN + GROUP BY + EXTRACT(EPOCH)) ---");
         analyticsDao.getDepartmentUtilizationReport().forEach(r ->
                 System.out.printf("  %-15s | Total: %d | Confirmed: %d | Pending: %d | Hours: %.2f%n",
                         r.department(), r.totalBookings(), r.confirmedCount(), r.pendingCount(), r.totalHoursBooked()));

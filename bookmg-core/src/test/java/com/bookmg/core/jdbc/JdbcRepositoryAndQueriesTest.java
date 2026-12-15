@@ -23,7 +23,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("JDBC & MySQL-Mode SQL Queries Integration Tests")
+@DisplayName("JDBC & PostgreSQL-Mode SQL Queries Integration Tests")
 class JdbcRepositoryAndQueriesTest {
 
     private ConnectionManager connectionManager;
@@ -40,7 +40,7 @@ class JdbcRepositoryAndQueriesTest {
     @BeforeEach
     void setup() {
         DatabaseConfig testConfig = new DatabaseConfig(
-                "jdbc:h2:mem:bookmg_jdbc_test;DB_CLOSE_DELAY=-1;MODE=MySQL;DATABASE_TO_LOWER=TRUE",
+                "jdbc:h2:mem:bookmg_jdbc_test;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE",
                 "sa",
                 "",
                 "org.h2.Driver"
@@ -210,7 +210,7 @@ class JdbcRepositoryAndQueriesTest {
         approvalService.approveBooking(pending.getId(), bob);
         assertEquals(BookingStatus.CONFIRMED, bookingRepo.findById(pending.getId()).orElseThrow().getStatus());
 
-        // Aggregate SQL report: GROUP BY + HAVING + TIMESTAMPDIFF
+        // Aggregate SQL report: GROUP BY + HAVING + EXTRACT(EPOCH)
         List<JdbcAnalyticsDao.DepartmentReportRow> deptReport = analyticsDao.getDepartmentUtilizationReport();
         assertEquals(1, deptReport.size());
         assertEquals("ENGINEERING", deptReport.get(0).department());
