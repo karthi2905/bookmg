@@ -228,4 +228,34 @@ class ResourceControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(false));
     }
+
+    @Test
+    @DisplayName("Assessment 3: Enforces 401 without JWT, @Min/@Valid validationErrors, @Version presence, and JPA Pageable sorting")
+    void testAssessment3JwtValidationAndPagination() throws Exception {
+        CreateResourceRequest validReq = CreateResourceRequest.builder()
+                .name("Checkpoint Room")
+                .type(ResourceType.MEETING_ROOM)
+                .capacity(6)
+                .location("Floor 3")
+                .build();
+
+        mockMvc.perform(post("/api/v1/resources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validReq)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        mockMvc.perform(get("/api/v1/resources").param("minCapacity", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.minCapacity").exists());
+
+        mockMvc.perform(get("/api/v1/resources/paged")
+                        .param("page", "0")
+                        .param("size", "3")
+                        .param("sort", "name,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(3)))
+                .andExpect(jsonPath("$.totalElements", greaterThanOrEqualTo(8)))
+                .andExpect(jsonPath("$.content[0].version").isNumber());
+    }
 }

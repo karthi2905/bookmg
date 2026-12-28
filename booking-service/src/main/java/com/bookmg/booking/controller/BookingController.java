@@ -8,17 +8,24 @@ import com.bookmg.booking.service.BookingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+@Validated
 @RestController
 @RequestMapping("/api/v1/bookings")
 @RequiredArgsConstructor
@@ -39,7 +46,9 @@ public class BookingController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get booking details by ID")
-    public ResponseEntity<BookingResponse> getBookingById(@PathVariable(name = "id") Long id) {
+    public ResponseEntity<BookingResponse> getBookingById(
+            @PathVariable(name = "id") @Positive(message = "Booking ID must be positive") Long id
+    ) {
         BookingResponse response = bookingService.getBookingById(id);
         return ResponseEntity.ok(response);
     }
@@ -49,6 +58,15 @@ public class BookingController {
     public ResponseEntity<List<BookingResponse>> getMyBookings(@AuthenticationPrincipal UserPrincipal user) {
         List<BookingResponse> responses = bookingService.getUserBookings(user);
         return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/my/paged")
+    @Operation(summary = "Get paginated and sorted bookings for the authenticated user")
+    public ResponseEntity<Page<BookingResponse>> getMyBookingsPaged(
+            @AuthenticationPrincipal UserPrincipal user,
+            @PageableDefault(size = 5, sort = "startTime", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return ResponseEntity.ok(bookingService.getUserBookingsPaged(user, pageable));
     }
 
     @GetMapping("/resource/{resourceId}")

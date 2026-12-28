@@ -11,6 +11,8 @@ import com.bookmg.resource.repository.ResourceRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,7 +68,36 @@ public class ResourceService {
             String feature,
             String search
     ) {
-        Specification<Resource> spec = (root, query, cb) -> {
+        Specification<Resource> spec = buildSearchSpec(type, minCapacity, restricted, activeOnly, feature, search);
+        return resourceRepository.findAll(spec)
+                .stream()
+                .map(ResourceResponse::fromEntity)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ResourceResponse> searchResourcesPaged(
+            ResourceType type,
+            Integer minCapacity,
+            Boolean restricted,
+            Boolean activeOnly,
+            String feature,
+            String search,
+            Pageable pageable
+    ) {
+        Specification<Resource> spec = buildSearchSpec(type, minCapacity, restricted, activeOnly, feature, search);
+        return resourceRepository.findAll(spec, pageable).map(ResourceResponse::fromEntity);
+    }
+
+    private Specification<Resource> buildSearchSpec(
+            ResourceType type,
+            Integer minCapacity,
+            Boolean restricted,
+            Boolean activeOnly,
+            String feature,
+            String search
+    ) {
+        return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
             if (type != null) {
@@ -98,11 +129,6 @@ public class ResourceService {
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
-
-        return resourceRepository.findAll(spec)
-                .stream()
-                .map(ResourceResponse::fromEntity)
-                .toList();
     }
 
     @Transactional

@@ -88,4 +88,18 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + normalizedEmail));
         return UserDto.fromEntity(user);
     }
+
+    @Transactional(readOnly = true)
+    public AuthResponse refreshToken(String email) {
+        String normalizedEmail = email.trim().toLowerCase();
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + normalizedEmail));
+        String token = jwtTokenProvider.generateToken(user);
+        return AuthResponse.builder()
+                .accessToken(token)
+                .tokenType("Bearer")
+                .expiresInMs(jwtTokenProvider.getExpirationMs())
+                .user(UserDto.fromEntity(user))
+                .build();
+    }
 }

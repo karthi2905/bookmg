@@ -2,6 +2,8 @@ package com.bookmg.booking.repository;
 
 import com.bookmg.booking.model.Booking;
 import com.bookmg.booking.model.BookingStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -66,6 +68,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     List<Booking> findByUserIdOrderByStartTimeDesc(Long userId);
 
     List<Booking> findByUserEmailOrderByStartTimeDesc(String userEmail);
+
+    Page<Booking> findByUserEmailIgnoreCase(String userEmail, Pageable pageable);
 
     @Query("""
         SELECT b FROM Booking b

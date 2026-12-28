@@ -163,4 +163,49 @@ class AuthControllerIntegrationTest {
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))))
                 .andExpect(jsonPath("$[*].department", everyItem(equalTo("ENGINEERING"))));
     }
+
+    @Test
+    @DisplayName("Assessment 3: Protected /api/v1/users without JWT returns 401 JSON, invalid ID returns 400 validationErrors, /refresh returns new JWT")
+    void testAssessment3JwtValidationAndRefresh() throws Exception {
+        mockMvc.perform(get("/api/v1/users"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.error").value("Unauthorized"));
+
+        RegisterRequest invalid = RegisterRequest.builder()
+                .email("not-an-email")
+                .password("123")
+                .fullName("")
+                .department("")
+                .build();
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalid)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.email").exists())
+                .andExpect(jsonPath("$.validationErrors.password").exists());
+
+        LoginRequest loginRequest = LoginRequest.builder()
+                .email("user@bookmg.com")
+                .password("user123")
+                .build();
+        MvcResult loginRes = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loginRequest)))
+                .andExpect(status().isOk())
+                .andReturn();
+        String token = objectMapper.readTree(loginRes.getResponse().getContentAsString()).get("accessToken").asText();
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.user.email").value("user@bookmg.com"));
+
+        mockMvc.perform(get("/api/v1/users/0")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.id").value("User ID must be positive"));
+    }
 }

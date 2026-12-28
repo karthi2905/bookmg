@@ -56,6 +56,10 @@ public class Resource {
     @Column(name = "feature", length = 80)
     private Set<String> features = new HashSet<>();
 
+    @Version
+    @Column(name = "version")
+    private Long version;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

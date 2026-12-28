@@ -33,6 +33,7 @@ public class BookingResponse {
     private String approverEmail;
     private String approvalNote;
     private String rejectionReason;
+    private Long version;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -59,6 +60,7 @@ public class BookingResponse {
                 .approverEmail(booking.getApproverEmail())
                 .approvalNote(booking.getApprovalNote())
                 .rejectionReason(booking.getRejectionReason())
+                .version(booking.getVersion())
                 .createdAt(booking.getCreatedAt())
                 .updatedAt(booking.getUpdatedAt())
                 .build();

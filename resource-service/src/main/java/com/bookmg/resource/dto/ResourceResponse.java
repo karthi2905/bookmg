@@ -24,6 +24,7 @@ public class ResourceResponse {
     private boolean active;
     private String description;
     private Set<String> features;
+    private Long version;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -41,6 +42,7 @@ public class ResourceResponse {
                 .active(resource.isActive())
                 .description(resource.getDescription())
                 .features(resource.getFeatures())
+                .version(resource.getVersion())
                 .createdAt(resource.getCreatedAt())
                 .updatedAt(resource.getUpdatedAt())
                 .build();

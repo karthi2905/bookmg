@@ -46,4 +46,13 @@ public class AuthController {
         UserDto userDto = authService.getCurrentUser(userDetails.getUsername());
         return ResponseEntity.ok(userDto);
     }
+
+    @PostMapping("/refresh")
+    @Operation(summary = "Issue a fresh JWT token for the currently authenticated user")
+    public ResponseEntity<AuthResponse> refreshToken(@AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(authService.refreshToken(userDetails.getUsername()));
+    }
 }

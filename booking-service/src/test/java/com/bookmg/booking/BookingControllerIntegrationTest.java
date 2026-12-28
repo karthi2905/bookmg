@@ -341,4 +341,35 @@ class BookingControllerIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("Check-in opens")));
     }
+
+    @Test
+    @DisplayName("Assessment 3: Enforces 401 without JWT, @ValidTimeRange custom constraint, and JPA Pageable user bookings")
+    void testAssessment3JwtValidationAndPagination() throws Exception {
+        mockMvc.perform(get("/api/v1/bookings/my"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        LocalDateTime start = LocalDate.now().plusDays(15).atTime(14, 0);
+        CreateBookingRequest badRange = CreateBookingRequest.builder()
+                .title("Invalid Time Booking")
+                .resourceId(2L)
+                .startTime(start)
+                .endTime(start.minusHours(1))
+                .build();
+
+        mockMvc.perform(post("/api/v1/bookings")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(badRange)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.endTime").value("End time must be strictly after start time"));
+
+        mockMvc.perform(get("/api/v1/bookings/my/paged")
+                        .header("Authorization", "Bearer " + userToken)
+                        .param("page", "0")
+                        .param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.size").value(5));
+    }
 }

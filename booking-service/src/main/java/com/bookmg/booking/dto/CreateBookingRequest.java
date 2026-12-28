@@ -1,9 +1,10 @@
 package com.bookmg.booking.dto;
 
 import com.bookmg.booking.model.RecurrenceType;
-import jakarta.validation.constraints.Future;
+import com.bookmg.booking.validation.ValidTimeRange;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,6 +17,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@ValidTimeRange
 public class CreateBookingRequest {
 
     @NotBlank(message = "Title is required")
@@ -26,6 +28,7 @@ public class CreateBookingRequest {
     private String description;
 
     @NotNull(message = "Resource ID is required")
+    @Positive(message = "Resource ID must be positive")
     private Long resourceId;
 
     @NotNull(message = "Start time is required")
